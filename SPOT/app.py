@@ -13,29 +13,107 @@ from dotenv import load_dotenv
 load_dotenv()
 API_URL = os.getenv("SPOT_API_URL", "http://127.0.0.1:8765").rstrip("/")
 
-HERO_HTML = """
+PAGE_HEADER = """
 <style>
-.block-container { max-width: 1450px; padding-top: 4.5rem; }
+.block-container { max-width: 1360px; padding-top: 3.9rem; }
+.spot-masthead {
+    border-top: 3px solid #233e3c;
+    border-bottom: 1px solid #d4d0c2;
+    padding: .55rem 0;
+    font-weight: 750;
+    color: #233e3c;
+    letter-spacing: .14em;
+    font-size: 1.06rem;
+}
 .spot-hero {
-    padding: 1.7rem 2rem 1.8rem; margin-bottom: 1rem;
-    background: linear-gradient(110deg, #122d2b 0%, #16463e 100%);
-    border: 1px solid #31564e; border-radius: 18px; color: #fff;
+    padding: 1.25rem 0 .65rem;
 }
-.spot-hero .spot-title {
-    margin: 0 0 .5rem; font-size: 1rem; font-weight: 700;
-    letter-spacing: .13em; color: #b1e7cd;
+.spot-hero h1 {
+    margin: 0;
+    padding: 0;
+    color: #1d2c29;
+    font-family: "Noto Serif KR", "Noto Serif CJK KR", "Nanum Myeongjo", AppleMyungjo, Batang, serif;
+    font-weight: 700;
+    font-size: clamp(1.9rem, 3.6vw, 3.05rem);
+    line-height: 1.24;
+    letter-spacing: -.045em;
+    word-break: keep-all;
 }
-.spot-hero h1 { margin: 0; padding: 0; color: #fff; font-size: clamp(1.6rem, 4vw, 2.4rem); }
-.spot-hero .spot-summary { margin: .65rem 0 0; color: #e0f1e8; font-size: 1rem; }
-div[data-testid="stMetric"] { background-color: #fff; }
-@media (max-width: 700px) { .spot-hero { padding: 1.3rem; } }
+.spot-hero p {
+    margin: .65rem 0 0;
+    color: #45544e;
+    font-size: 1rem;
+    word-break: keep-all;
+}
+.st-key-spot_query [data-testid="stForm"] {
+    background: #f1eee5;
+    border: 1px solid #d9d4c6;
+    padding: .9rem 1rem 1rem;
+}
+.st-key-spot_summary {
+    border-block: 1px solid #d4d0c2;
+    padding: .65rem 0 .75rem;
+}
+.st-key-spot_summary [data-testid="stColumn"] + [data-testid="stColumn"] {
+    border-inline-start: 1px solid #d4d0c2;
+    padding-inline-start: 1.25rem;
+}
+.st-key-spot_summary [data-testid="stMetricValue"] {
+    font-family: Georgia, "Noto Serif KR", "Noto Serif CJK KR", Batang, serif;
+    font-variant-numeric: tabular-nums;
+    font-size: clamp(1.5rem, 3vw, 2.55rem);
+    color: #233e3c;
+}
+.st-key-spot_detail {
+    border-inline-start: 1px solid #d4d0c2;
+    padding-inline-start: 1.2rem;
+}
+[data-testid="stTabs"] [role="tablist"] { gap: .8rem; }
+[data-testid="stTabs"] [role="tab"] { min-height: 2.8rem; padding: .2rem .45rem; }
+[data-testid="stTabs"] [role="tab"][aria-selected="true"] { font-weight: 700; }
+@media (max-width: 760px) {
+    .block-container { padding-inline: 1rem; }
+    .spot-hero { padding-top: 1rem; }
+    .st-key-spot_query [data-testid="stHorizontalBlock"],
+    .st-key-spot_summary [data-testid="stHorizontalBlock"] {
+        display: grid;
+        gap: .7rem;
+    }
+    .st-key-spot_query [data-testid="stHorizontalBlock"] {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: end;
+    }
+    .st-key-spot_summary [data-testid="stHorizontalBlock"] {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .st-key-spot_query [data-testid="stColumn"],
+    .st-key-spot_summary [data-testid="stColumn"] {
+        min-width: 0;
+        width: 100%;
+    }
+    .st-key-spot_summary [data-testid="stColumn"] + [data-testid="stColumn"] {
+        padding-inline-start: .55rem;
+    }
+    .st-key-spot_detail { border: 0; padding-inline-start: 0; }
+}
 </style>
-<div class="spot-hero">
-  <p class="spot-title">S.P.O.T.</p>
-  <h1>스터디카페, 어느 동부터 살펴볼까?</h1>
-  <p class="spot-summary">서울의 행정동별 10~29세 생활인구와 독서실·스터디카페 수를 비교합니다.</p>
-</div>
+<header>
+  <div class="spot-masthead">S.P.O.T.</div>
+  <div class="spot-hero">
+    <h1>스터디카페, 어느 동부터 살펴볼까?</h1>
+    <p>서울의 행정동별 10~29세 생활인구와 독서실·스터디카페 수를 비교합니다.</p>
+  </div>
+</header>
 """
+
+RESULT_COLUMNS = {
+    "rank": "순위",
+    "dong_name": "행정동",
+    "district": "자치구",
+    "mean_population": "평균 생활인구",
+    "facility_count": "시설 수",
+    "score": "초안 점수",
+}
 
 
 def request_api(path, params=None):
@@ -56,10 +134,155 @@ def request_api(path, params=None):
         raise ValueError("조회 API에 연결할 수 없습니다. README의 API 서버 실행 명령을 확인해 주세요.") from error
 
 
+def candidate_card(row):
+    with st.container(border=True):
+        st.subheader(row["dong_name"])
+        rank = f"{row['rank']}위" if row["rank"] is not None else "순위 미정"
+        st.caption(f"{row['district']} · 현재 조회 조건에서 {rank}")
+        people = row["mean_population"]
+        score = row["score"]
+        people_text = "—" if people is None else f"{people:,.2f}명"
+        score_text = "—" if score is None else f"{score:,.2f}"
+        left, right = st.columns(2)
+        left.metric("평균 생활인구", people_text)
+        right.metric("경쟁시설", f"{row['facility_count']:,}곳")
+        st.metric("초안 점수", score_text, help="평균 생활인구 ÷ (시설 수 + 1)")
+        st.caption(f"유효 관측 {row['valid_observations']:,}행 · 비식별 제외 {row['suppressed_observations']:,}행")
+
+
+def population_chart(frame, district):
+    st.subheader("상위 후보의 생활인구")
+    st.caption("초안 순위 상위 10개 동의 생활인구 평균을 비교합니다.")
+    chart_data = frame[frame["mean_population"].notna()].head(10).copy()
+    if chart_data.empty:
+        st.info("그래프로 표시할 숫자 관측값이 없습니다.")
+        return
+    chart_data["label"] = chart_data["dong_name"]
+    if not district:
+        chart_data["label"] += " (" + chart_data["district"] + ")"
+    bars = alt.Chart(chart_data).mark_bar(size=14, color="#3e6561").encode(
+        x=alt.X("mean_population:Q", title="평균 생활인구 (명)"),
+        y=alt.Y("label:N", sort=chart_data["label"].tolist(), title=None, axis=alt.Axis(labelLimit=150)),
+        tooltip=[
+            alt.Tooltip("dong_name:N", title="행정동"),
+            alt.Tooltip("district:N", title="자치구"),
+            alt.Tooltip("mean_population:Q", title="평균 생활인구", format=",.2f"),
+            alt.Tooltip("facility_count:Q", title="경쟁시설 수"),
+        ],
+    ).properties(height=310)
+    st.altair_chart(bars, width="stretch")
+
+
+def add_comparison_candidate(dong_code):
+    codes = st.session_state.get("compare_codes", [])
+    if dong_code not in codes and len(codes) < 2:
+        st.session_state.compare_codes = [*codes, dong_code]
+
+
+def explore_candidates(rows, filters, selected_codes):
+    frame = pd.DataFrame(rows)
+    csv_data = frame[["dong_code", *RESULT_COLUMNS]].rename(
+        columns={"dong_code": "행정동 코드", **RESULT_COLUMNS},
+    ).to_csv(index=False).encode("utf-8-sig")
+    table, details = st.columns((1.6, 1), gap="large")
+    with table:
+        heading, download = st.columns((1.05, 1), vertical_alignment="center")
+        heading.subheader("행정동 순위")
+        download.download_button(
+            "현재 결과 CSV 내려받기", csv_data, file_name="spot-results.csv",
+            mime="text/csv", on_click="ignore", width="stretch",
+        )
+        st.caption("표 왼쪽에서 동을 선택하면 상세 수치를 볼 수 있습니다.")
+        table_key = "rankings_" + "_".join(str(value) for value in filters.values())
+        event = st.dataframe(
+            frame[list(RESULT_COLUMNS)],
+            hide_index=True,
+            width="stretch",
+            key=table_key,
+            on_select="rerun",
+            selection_mode="single-row",
+            column_config={
+                **RESULT_COLUMNS,
+                "rank": st.column_config.NumberColumn("순위", format="%d"),
+                "mean_population": st.column_config.NumberColumn("평균 생활인구", format="%.2f"),
+                "facility_count": st.column_config.NumberColumn("시설 수", format="%d"),
+                "score": st.column_config.NumberColumn("초안 점수", format="%.2f"),
+            },
+        )
+    with details.container(key="spot_detail"):
+        if event.selection.rows:
+            row = rows[event.selection.rows[0]]
+            candidate_card(row)
+            in_comparison = row["dong_code"] in selected_codes
+            st.button(
+                "비교에 담은 동" if in_comparison else "비교 후보에 담기",
+                type="primary", width="stretch", key="add_candidate",
+                disabled=in_comparison or len(selected_codes) == 2,
+                on_click=add_comparison_candidate, args=(row["dong_code"],),
+            )
+            if not in_comparison and len(selected_codes) == 2:
+                st.caption("후보 비교에서 기존 후보를 빼면 다른 동을 담을 수 있습니다.")
+        else:
+            population_chart(frame, filters["district"])
+
+
+def compare_candidates(rows_by_code):
+    if not rows_by_code:
+        st.info("현재 조회 조건에 비교할 동이 없습니다. 상단에서 조건을 변경해 주세요.")
+        return
+
+    st.subheader("비교할 행정동")
+    selected = st.multiselect(
+        "현재 결과에서 최대 두 동을 고르세요",
+        options=list(rows_by_code),
+        max_selections=2,
+        key="compare_codes",
+        format_func=lambda code: f"{rows_by_code[code]['dong_name']} · {rows_by_code[code]['district']}",
+        placeholder="행정동 이름 검색",
+    )
+    if not selected:
+        st.info("여기서 동을 고르거나, 후보 탐색의 행정동 상세에서 비교 후보에 담아보세요.")
+        return
+    if len(selected) == 1:
+        st.caption("한 동을 더 고르면 같은 조회 조건으로 나란히 볼 수 있습니다.")
+        candidate_card(rows_by_code[selected[0]])
+        return
+
+    for column, code in zip(st.columns(2), selected):
+        with column:
+            candidate_card(rows_by_code[code])
+
+
+def show_data_notes():
+    st.subheader("자료 기준 시점")
+    left, right = st.columns(2)
+    with left.container(border=True):
+        st.markdown("**생활인구**")
+        st.write("2026년 10월 24일~11월 20일 · 매일 00~23시 · 서울시 Open API")
+        st.caption("출처: 서울특별시·KT, 서울시 통신데이터")
+        st.markdown("[서울 열린데이터광장 자료 보기](https://data.seoul.go.kr/dataList/OA-23016/S/1/datasetView.do)")
+    with right.container(border=True):
+        st.markdown("**독서실·스터디카페**")
+        st.write("2026년 9월 30일 기준 · 서울 상가 배포 CSV")
+        st.caption("출처: 소상공인시장진흥공단 상가(상권)정보")
+        st.markdown("[공공데이터포털 자료 보기](https://www.data.go.kr/data/15083033/fileData.do)")
+    st.write("9월 말 시설 현황과 그 이후의 생활인구를 행정동 코드로 결합했습니다.")
+    with st.expander("별표(*)와 시설 0곳 읽는 법", expanded=True):
+        st.write(
+            "10~29세 성별·연령별 항목 중 하나라도 비식별값(*)이면 그 동·일자·시각 관측행을 "
+            "평균에서 제외합니다. 시설 0곳은 배포본에서 정제 후 해당 동에 집계된 시설이 0곳이라는 뜻입니다."
+        )
+    with st.expander("초안 순위 계산"):
+        st.write(
+            "평균 생활인구 ÷ (시설 수 + 1)을 큰 값부터 정렬합니다. "
+            "동점이면 행정동 코드 순으로 표시합니다. 점수는 현장 조사 순서를 논의하는 참고이고, "
+            "생활인구는 실제 매장 이용자 수와 다를 수 있습니다."
+        )
+
 
 def render_app(get_options, get_rows):
     st.set_page_config(page_title="S.P.O.T. | 서울 스터디카페 입지 비교", layout="wide")
-    st.html(HERO_HTML)
+    st.html(PAGE_HEADER)
 
     try:
         options = get_options()
@@ -84,22 +307,25 @@ def render_app(get_options, get_rows):
         st.session_state.spot_defaults = default
         st.session_state.spot_filters = default
 
-    with st.sidebar:
-        st.header("분석 조건")
+    with st.container(key="spot_query"):
         with st.form("filters"):
-            district = st.selectbox("자치구", district_choices)
-            start = st.date_input(
+            st.markdown("**조회 조건**")
+            location, from_date, to_date, times, population, action = st.columns(
+                (1.05, 1.1, 1.1, 1.5, 1.35, .85), vertical_alignment="bottom",
+            )
+            district = location.selectbox("자치구", district_choices)
+            start = from_date.date_input(
                 "관측 시작일", first_day, min_value=first_day, max_value=last_day, format="YYYY-MM-DD",
             )
-            end = st.date_input(
+            end = to_date.date_input(
                 "관측 종료일", last_day, min_value=first_day, max_value=last_day, format="YYYY-MM-DD",
             )
-            hours = st.slider("관측 시각", 0, 23, (0, 23), format="%d시")
-            min_population = st.number_input(
+            hours = times.slider("관측 시각", 0, 23, (0, 23), format="%d시")
+            min_population = population.number_input(
                 "최소 평균 생활인구 (명)", min_value=0, max_value=1_000_000, value=0,
                 step=500, help="0이면 최소 인구 제한 없이 조회합니다.",
             )
-            apply = st.form_submit_button("조건 적용", width="stretch", type="primary")
+            apply = action.form_submit_button("조건 적용", width="stretch", type="primary")
         if apply:
             if start is None or end is None:
                 st.warning("시작일과 종료일을 모두 선택해 주세요.")
@@ -112,13 +338,12 @@ def render_app(get_options, get_rows):
                     "end_hour": hours[1],
                     "min_population": min_population,
                 }
-        st.caption("선택한 관측 기간과 시각에 대해 숫자로 확인된 10~29세 생활인구의 평균을 계산합니다.")
 
     filters = st.session_state.spot_filters
     region = filters["district"] or "서울 전체"
-    mode = "실데이터 샘플" if options["is_sample"] else "분석 데이터"
+    scope = f"{region} 샘플" if options["is_sample"] else region
     st.caption(
-        f"{mode} · {region} · {filters['start_date']} ~ {filters['end_date']} · "
+        f"{scope} · {filters['start_date']} ~ {filters['end_date']} · "
         f"{filters['start_hour']:02d}~{filters['end_hour']:02d}시"
     )
     try:
@@ -128,65 +353,28 @@ def render_app(get_options, get_rows):
         st.stop()
 
     if rows:
-        metrics = st.columns(3)
-        metrics[0].metric("조회 행정동", f"{len(rows):,}개", border=True)
-        metrics[1].metric("집계된 경쟁시설", f"{sum(row['facility_count'] for row in rows):,}곳", border=True)
-        metrics[2].metric("시설 0곳인 동", f"{sum(row['facility_count'] == 0 for row in rows):,}개", border=True)
+        with st.container(key="spot_summary"):
+            metrics = st.columns(3)
+            metrics[0].metric("조회 행정동", f"{len(rows):,}개")
+            metrics[1].metric("집계된 경쟁시설", f"{sum(row['facility_count'] for row in rows):,}곳")
+            metrics[2].metric("시설 0곳인 동", f"{sum(row['facility_count'] == 0 for row in rows):,}개")
 
-        table, chart = st.columns((1.33, 1), gap="large")
-        with table:
-            st.subheader("행정동 비교")
-            st.caption("초안 순위는 평균 생활인구 ÷ (시설 수 + 1) 기준입니다.")
-            frame = pd.DataFrame(rows)
-            st.dataframe(
-                frame[["rank", "dong_name", "district", "mean_population", "facility_count", "score"]],
-                hide_index=True,
-                width="stretch",
-                column_config={
-                    "rank": st.column_config.NumberColumn("순위", format="%d"),
-                    "dong_name": "행정동",
-                    "district": "자치구",
-                    "mean_population": st.column_config.NumberColumn("평균 생활인구", format="%.2f"),
-                    "facility_count": st.column_config.NumberColumn("시설 수", format="%d"),
-                    "score": st.column_config.NumberColumn("초안 점수", format="%.2f"),
-                },
-            )
-        with chart:
-            st.subheader("상위 후보의 생활인구")
-            st.caption("초안 순위 상위 10개 동의 생활인구 평균을 비교합니다.")
-            chart_data = frame[frame["mean_population"].notna()].head(10).copy()
-            if chart_data.empty:
-                st.info("그래프로 표시할 숫자 관측값이 없습니다.")
-            else:
-                chart_data["label"] = chart_data["dong_name"]
-                if not filters["district"]:
-                    chart_data["label"] += " (" + chart_data["district"] + ")"
-                bars = alt.Chart(chart_data).mark_bar(cornerRadiusEnd=5, size=16, color="#247660").encode(
-                    x=alt.X("mean_population:Q", title="평균 생활인구 (명)"),
-                    y=alt.Y("label:N", sort=chart_data["label"].tolist(), title=None, axis=alt.Axis(labelLimit=150)),
-                    tooltip=[
-                        alt.Tooltip("dong_name:N", title="행정동"),
-                        alt.Tooltip("district:N", title="자치구"),
-                        alt.Tooltip("mean_population:Q", title="평균 생활인구", format=",.2f"),
-                        alt.Tooltip("facility_count:Q", title="경쟁시설 수"),
-                    ],
-                ).properties(height=310)
-                st.altair_chart(bars, width="stretch")
-    else:
-        st.info("선택한 조건에 맞는 행정동이 0개입니다. 최소 평균 생활인구를 낮추거나 관측 기간·시각을 바꿔 보세요.")
+    rows_by_code = {row["dong_code"]: row for row in rows}
+    prior_codes = st.session_state.get("compare_codes", [])
+    selected_codes = [code for code in prior_codes if code in rows_by_code]
+    if selected_codes != prior_codes:
+        st.session_state.compare_codes = selected_codes
 
-    with st.expander("데이터 기준과 해석"):
-        st.write(
-            "생활인구는 2026년 10월 24일~11월 20일 서울시 Open API 수집본입니다. "
-            "경쟁시설은 2026년 9월 30일 기준 서울 상가 배포 CSV에서 정제한 시설입니다. "
-            "9월 말 시설 현황과 그 이후의 생활인구를 결합했습니다."
-        )
-        st.write(
-            "10~29세 성별·연령별 항목 중 하나라도 비식별값(*)이면 그 동·일자·시각 관측행을 "
-            "평균에서 제외합니다. 시설 0곳은 배포본에서 정제 후 해당 동에 집계된 시설이 0곳이라는 뜻입니다."
-        )
-        st.write("초안 점수는 현장 조사 순서를 논의하기 위한 참고입니다. 생활인구는 실제 매장 이용자 수와 다를 수 있습니다.")
-        st.caption("출처: 서울특별시·KT, 서울시 통신데이터 / 소상공인시장진흥공단 상가(상권)정보")
+    explore, compare, notes = st.tabs(["후보 탐색", "후보 비교", "데이터 기준"])
+    with explore:
+        if rows:
+            explore_candidates(rows, filters, selected_codes)
+        else:
+            st.info("선택한 조건에 맞는 행정동이 0개입니다. 최소 평균 생활인구를 낮추거나 관측 기간·시각을 바꿔 보세요.")
+    with compare:
+        compare_candidates(rows_by_code)
+    with notes:
+        show_data_notes()
 
 
 if __name__ == "__main__":

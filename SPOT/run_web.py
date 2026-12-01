@@ -58,13 +58,17 @@ def main():
             sys.executable, "-m", "uvicorn", "api:app", "--port", str(args.api_port),
         ], cwd=ROOT, env=env)
         wait_for_api(api, api_url)
+        config = Path(".streamlit/config.toml")
+        streamlit_dir = ROOT
+        if not (ROOT / config).is_file() and (ROOT.parent / config).is_file():
+            streamlit_dir = ROOT.parent
         command = [
-            sys.executable, "-m", "streamlit", "run", "app.py",
+            sys.executable, "-m", "streamlit", "run", str(ROOT / "app.py"),
             "--server.port", str(args.port), "--server.address", "127.0.0.1",
         ]
         if args.headless:
             command.append("--server.headless=true")
-        return subprocess.call(command, cwd=ROOT, env=env)
+        return subprocess.call(command, cwd=streamlit_dir, env=env)
     except KeyboardInterrupt:
         return 0
     except (OSError, ValueError) as error:
