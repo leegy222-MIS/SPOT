@@ -13,35 +13,97 @@ from dotenv import load_dotenv
 load_dotenv()
 API_URL = os.getenv("SPOT_API_URL", "http://127.0.0.1:8765").rstrip("/")
 
-HERO_HTML = """
+PAGE_HEADER = """
 <style>
-.block-container { max-width: 1450px; padding-top: 4.5rem; }
+.block-container { max-width: 1360px; padding-top: 3.9rem; }
+.spot-masthead {
+    border-top: 3px solid #233e3c;
+    border-bottom: 1px solid #d4d0c2;
+    padding: .55rem 0;
+    font-weight: 750;
+    color: #233e3c;
+    letter-spacing: .14em;
+    font-size: 1.06rem;
+}
 .spot-hero {
-    padding: 1.55rem 2rem 1.65rem; margin-bottom: .75rem;
-    background: radial-gradient(ellipse at 100% 0%, #245a48, transparent 62%),
-                linear-gradient(110deg, #112c2b, #16453c);
-    border: 1px solid #28534b; border-radius: 20px; color: #fff;
+    padding: 1.25rem 0 .65rem;
 }
-.spot-hero .spot-title {
-    margin: 0 0 .5rem; font-size: 1rem; font-weight: 700;
-    letter-spacing: .13em; color: #b1e7cd;
+.spot-hero h1 {
+    margin: 0;
+    padding: 0;
+    color: #1d2c29;
+    font-family: "Noto Serif KR", "Noto Serif CJK KR", "Nanum Myeongjo", AppleMyungjo, Batang, serif;
+    font-weight: 700;
+    font-size: clamp(1.9rem, 3.6vw, 3.05rem);
+    line-height: 1.24;
+    letter-spacing: -.045em;
+    word-break: keep-all;
 }
-.spot-hero h1 { margin: 0; padding: 0; color: #fff; font-size: clamp(1.6rem, 4vw, 2.4rem); }
-.spot-hero .spot-summary { margin: .65rem 0 0; color: #e0f1e8; font-size: 1rem; }
+.spot-hero p {
+    margin: .65rem 0 0;
+    color: #45544e;
+    font-size: 1rem;
+    word-break: keep-all;
+}
+.st-key-spot_query [data-testid="stForm"] {
+    background: #f1eee5;
+    border: 1px solid #d9d4c6;
+    padding: .9rem 1rem 1rem;
+}
+.st-key-spot_summary {
+    border-block: 1px solid #d4d0c2;
+    padding: .65rem 0 .75rem;
+}
+.st-key-spot_summary [data-testid="stColumn"] + [data-testid="stColumn"] {
+    border-inline-start: 1px solid #d4d0c2;
+    padding-inline-start: 1.25rem;
+}
+.st-key-spot_summary [data-testid="stMetricValue"] {
+    font-family: Georgia, "Noto Serif KR", "Noto Serif CJK KR", Batang, serif;
+    font-variant-numeric: tabular-nums;
+    font-size: clamp(1.5rem, 3vw, 2.55rem);
+    color: #233e3c;
+}
+.st-key-spot_detail {
+    border-inline-start: 1px solid #d4d0c2;
+    padding-inline-start: 1.2rem;
+}
 [data-testid="stTabs"] [role="tablist"] { gap: .8rem; }
 [data-testid="stTabs"] [role="tab"] { min-height: 2.8rem; padding: .2rem .45rem; }
 [data-testid="stTabs"] [role="tab"][aria-selected="true"] { font-weight: 700; }
-[data-testid="stMetric"] {
-    background-color: var(--background-color);
-    border-radius: 14px;
+@media (max-width: 760px) {
+    .block-container { padding-inline: 1rem; }
+    .spot-hero { padding-top: 1rem; }
+    .st-key-spot_query [data-testid="stHorizontalBlock"],
+    .st-key-spot_summary [data-testid="stHorizontalBlock"] {
+        display: grid;
+        gap: .7rem;
+    }
+    .st-key-spot_query [data-testid="stHorizontalBlock"] {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: end;
+    }
+    .st-key-spot_summary [data-testid="stHorizontalBlock"] {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .st-key-spot_query [data-testid="stColumn"],
+    .st-key-spot_summary [data-testid="stColumn"] {
+        min-width: 0;
+        width: 100%;
+    }
+    .st-key-spot_summary [data-testid="stColumn"] + [data-testid="stColumn"] {
+        padding-inline-start: .55rem;
+    }
+    .st-key-spot_detail { border: 0; padding-inline-start: 0; }
 }
-@media (max-width: 700px) { .spot-hero { padding: 1.3rem; } }
 </style>
-<div class="spot-hero">
-  <p class="spot-title">S.P.O.T.</p>
-  <h1>스터디카페, 어느 동부터 살펴볼까?</h1>
-  <p class="spot-summary">서울의 행정동별 10~29세 생활인구와 독서실·스터디카페 수를 비교합니다.</p>
-</div>
+<header>
+  <div class="spot-masthead">S.P.O.T.</div>
+  <div class="spot-hero">
+    <h1>스터디카페, 어느 동부터 살펴볼까?</h1>
+    <p>서울의 행정동별 10~29세 생활인구와 독서실·스터디카페 수를 비교합니다.</p>
+  </div>
+</header>
 """
 
 RESULT_COLUMNS = {
@@ -98,7 +160,7 @@ def population_chart(frame, district):
     chart_data["label"] = chart_data["dong_name"]
     if not district:
         chart_data["label"] += " (" + chart_data["district"] + ")"
-    bars = alt.Chart(chart_data).mark_bar(cornerRadiusEnd=5, size=16, color="#247660").encode(
+    bars = alt.Chart(chart_data).mark_bar(size=14, color="#3e6561").encode(
         x=alt.X("mean_population:Q", title="평균 생활인구 (명)"),
         y=alt.Y("label:N", sort=chart_data["label"].tolist(), title=None, axis=alt.Axis(labelLimit=150)),
         tooltip=[
@@ -122,7 +184,7 @@ def explore_candidates(rows, filters, selected_codes):
     csv_data = frame[["dong_code", *RESULT_COLUMNS]].rename(
         columns={"dong_code": "행정동 코드", **RESULT_COLUMNS},
     ).to_csv(index=False).encode("utf-8-sig")
-    table, details = st.columns((1.35, 1), gap="large")
+    table, details = st.columns((1.6, 1), gap="large")
     with table:
         heading, download = st.columns((1.05, 1), vertical_alignment="center")
         heading.subheader("행정동 순위")
@@ -147,7 +209,7 @@ def explore_candidates(rows, filters, selected_codes):
                 "score": st.column_config.NumberColumn("초안 점수", format="%.2f"),
             },
         )
-    with details:
+    with details.container(key="spot_detail"):
         if event.selection.rows:
             row = rows[event.selection.rows[0]]
             candidate_card(row)
@@ -166,7 +228,7 @@ def explore_candidates(rows, filters, selected_codes):
 
 def compare_candidates(rows_by_code):
     if not rows_by_code:
-        st.info("현재 조회 조건에 비교할 동이 없습니다. 왼쪽에서 조건을 변경해 주세요.")
+        st.info("현재 조회 조건에 비교할 동이 없습니다. 상단에서 조건을 변경해 주세요.")
         return
 
     st.subheader("비교할 행정동")
@@ -220,7 +282,7 @@ def show_data_notes():
 
 def render_app(get_options, get_rows):
     st.set_page_config(page_title="S.P.O.T. | 서울 스터디카페 입지 비교", layout="wide")
-    st.html(HERO_HTML)
+    st.html(PAGE_HEADER)
 
     try:
         options = get_options()
@@ -245,22 +307,25 @@ def render_app(get_options, get_rows):
         st.session_state.spot_defaults = default
         st.session_state.spot_filters = default
 
-    with st.sidebar:
-        st.header("분석 조건")
+    with st.container(key="spot_query"):
         with st.form("filters"):
-            district = st.selectbox("자치구", district_choices)
-            start = st.date_input(
+            st.markdown("**조회 조건**")
+            location, from_date, to_date, times, population, action = st.columns(
+                (1.05, 1.1, 1.1, 1.5, 1.35, .85), vertical_alignment="bottom",
+            )
+            district = location.selectbox("자치구", district_choices)
+            start = from_date.date_input(
                 "관측 시작일", first_day, min_value=first_day, max_value=last_day, format="YYYY-MM-DD",
             )
-            end = st.date_input(
+            end = to_date.date_input(
                 "관측 종료일", last_day, min_value=first_day, max_value=last_day, format="YYYY-MM-DD",
             )
-            hours = st.slider("관측 시각", 0, 23, (0, 23), format="%d시")
-            min_population = st.number_input(
+            hours = times.slider("관측 시각", 0, 23, (0, 23), format="%d시")
+            min_population = population.number_input(
                 "최소 평균 생활인구 (명)", min_value=0, max_value=1_000_000, value=0,
                 step=500, help="0이면 최소 인구 제한 없이 조회합니다.",
             )
-            apply = st.form_submit_button("조건 적용", width="stretch", type="primary")
+            apply = action.form_submit_button("조건 적용", width="stretch", type="primary")
         if apply:
             if start is None or end is None:
                 st.warning("시작일과 종료일을 모두 선택해 주세요.")
@@ -273,13 +338,12 @@ def render_app(get_options, get_rows):
                     "end_hour": hours[1],
                     "min_population": min_population,
                 }
-        st.caption("선택한 관측 기간과 시각에 대해 숫자로 확인된 10~29세 생활인구의 평균을 계산합니다.")
 
     filters = st.session_state.spot_filters
     region = filters["district"] or "서울 전체"
-    mode = "실데이터 샘플" if options["is_sample"] else "분석 데이터"
+    scope = f"{region} 샘플" if options["is_sample"] else region
     st.caption(
-        f"{mode} · {region} · {filters['start_date']} ~ {filters['end_date']} · "
+        f"{scope} · {filters['start_date']} ~ {filters['end_date']} · "
         f"{filters['start_hour']:02d}~{filters['end_hour']:02d}시"
     )
     try:
@@ -289,10 +353,11 @@ def render_app(get_options, get_rows):
         st.stop()
 
     if rows:
-        metrics = st.columns(3)
-        metrics[0].metric("조회 행정동", f"{len(rows):,}개", border=True)
-        metrics[1].metric("집계된 경쟁시설", f"{sum(row['facility_count'] for row in rows):,}곳", border=True)
-        metrics[2].metric("시설 0곳인 동", f"{sum(row['facility_count'] == 0 for row in rows):,}개", border=True)
+        with st.container(key="spot_summary"):
+            metrics = st.columns(3)
+            metrics[0].metric("조회 행정동", f"{len(rows):,}개")
+            metrics[1].metric("집계된 경쟁시설", f"{sum(row['facility_count'] for row in rows):,}곳")
+            metrics[2].metric("시설 0곳인 동", f"{sum(row['facility_count'] == 0 for row in rows):,}개")
 
     rows_by_code = {row["dong_code"]: row for row in rows}
     prior_codes = st.session_state.get("compare_codes", [])
