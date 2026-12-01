@@ -1,0 +1,12 @@
+{
+  "start_date": "2026-10-24",
+  "end_date": "2026-11-20",
+  "days": 28,
+  "observations": 286944,
+  "suppressed_observations": 258,
+  "numeric_observations": 286686,
+  "matched_dongs": 427,
+  "unmatched_dongs": 0,
+  "facilities": 2589,
+  "zero_facility_dongs": 35
+}

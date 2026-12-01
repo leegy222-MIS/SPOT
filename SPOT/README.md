@@ -31,14 +31,14 @@ python3 -m venv .venv
 
 ## 팀에 비공개 사이트로 보여주기
 
-`app_cloud.py`는 저장소에 포함된 종로구 샘플 CSV에서 같은 지표를 계산합니다. 웹 링크는 Streamlit Community Cloud가 제공하고, 팀원은 초대받은 계정으로 로그인해 화면을 볼 수 있습니다.
+`app_cloud.py`는 저장소의 `data/deploy/seoul/`에 있는 정리된 CSV로 서울 25개 자치구를 조회합니다. 기본 화면에는 서울 전체 **427개 동, 시설 2,589곳, 시설 0곳인 동 35개**가 표시됩니다. 왼쪽의 **자치구**를 바꾸면 그 자치구에 속한 동과 시설을 비교할 수 있습니다. 웹 링크는 Streamlit Community Cloud가 제공하고, 팀원은 초대받은 계정으로 로그인해 화면을 볼 수 있습니다.
 
-1. GitHub에 **Private** 저장소를 만들고 프로젝트 파일과 `data/sample/`을 올립니다. 인증키가 든 `.env`는 PC에 둡니다.
+1. GitHub **Private** 저장소에 프로젝트 코드, `SPOT/data/deploy/seoul/` 및 키 없는 로컬 실행용 `SPOT/data/sample/`을 둡니다. 인증키가 든 `.env`와 출처에서 받은 원본은 PC에 보관합니다.
 2. Streamlit Community Cloud에 GitHub로 로그인한 뒤 **Create app → Yup, I have an app**을 선택합니다. 비공개 저장소에 접근할 수 있도록 권한을 연결합니다.
-3. 저장소, 브랜치(보통 `main`), **Main file path에 `app_cloud.py`**를 입력하고 **Deploy**를 누릅니다. 종로구 샘플은 저장소 파일로 실행되므로 Secrets의 입력란은 비워둡니다. [배포 방법](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy)
+3. 저장소와 배포 브랜치를 선택하고 **Main file path에 `SPOT/app_cloud.py`**를 입력합니다. 배포 화면은 저장소의 CSV를 읽으므로 Secrets의 입력란은 비워둡니다. 이미 배포 중인 앱은 연결된 브랜치에 변경을 합치면 같은 주소에 반영됩니다. [배포 방법](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy)
 4. **App settings → Sharing**에서 **Only specific people can view this app**을 확인합니다. 앱의 **Share**에서 팀원 이메일을 입력해 **Invite**하면 브라우저로 여는 링크가 전달됩니다. 화면만 보여줄 때는 앱 보기 권한을 사용합니다. [비공개 앱 공유 방법](https://docs.streamlit.io/deploy/streamlit-community-cloud/share-your-app)
 
-배포용 파일을 PC에서 시험하려면, 패키지 설치 뒤 가상환경의 Python으로 `python -m streamlit run app_cloud.py`를 실행합니다. 수업 시연의 API 서버 연동은 위의 `run_web.py`로 재현합니다.
+배포용 화면을 PC에서 시험하려면 저장소 최상위에서 가상환경의 Python으로 `python -m streamlit run SPOT/app_cloud.py`를 실행합니다. 수업 시연에서 FastAPI와 화면의 연동은 `SPOT` 폴더의 `run_web.py`로 재현합니다.
 
 ## 데이터와 계산 기준
 
@@ -52,7 +52,7 @@ python3 -m venv .venv
 
 ## 서울 전체 데이터와 조회 API
 
-`data/full/`에 정리된 자료가 있으면 `run_web.py --data data/full`로 실행합니다.
+`SPOT` 폴더에서 `python run_web.py --data data/deploy/seoul`을 실행하면 서울 전체에 대해 FastAPI와 화면을 함께 시연할 수 있습니다. 팀의 로컬 데이터가 `data/full/`에 있으면 `--data data/full`도 사용할 수 있습니다.
 
 정리된 자료를 다시 만들려면 팀 생활인구 원본 `seoul_population_YYYYMMDD_raw.csv`를 `input/raw/`에 모으고, 최종 시설 목록과 전체 동별 집계표를 `input/`에 둡니다. 프로젝트 내 가상환경의 Python으로 실행합니다.
 
@@ -61,7 +61,7 @@ python prepare_data.py --raw-dir input/raw --facility-counts input/04b_행정동
 python run_web.py --data data/full
 ```
 
-`prepare_data.py`가 동별 시설 건수를 재계산하고, 연령별 8개 값을 관측 단위로 정리해 `areas.csv`, `population.csv`, `verification.json`을 만듭니다. 원본과 전체 데이터 폴더는 로컬에 보관합니다. 새 서울시 API 호출을 추가할 때에는 과제 지침에 따라 프로젝트 루트의 `.env`에 `SEOUL_OPEN_DATA_API_KEY`를 설정합니다. 저장된 수집본을 사용하는 이 초안은 키 없이 실행됩니다.
+`prepare_data.py`가 동별 시설 건수를 재계산하고, 연령별 8개 값을 관측 단위로 정리해 `areas.csv`, `population.csv`, `verification.json`을 만듭니다. 배포 자료를 다시 만들 때는 `--output data/deploy/seoul`을 지정합니다. 이 폴더에는 동별 시설 집계와 10~29세 관측 합계 또는 `*` 표시만 담습니다. 새 서울시 API 호출을 추가할 때에는 과제 지침에 따라 프로젝트 폴더의 `.env`에 `SEOUL_OPEN_DATA_API_KEY`를 설정합니다. 저장된 수집본을 사용하는 이 초안은 키 없이 실행됩니다.
 
 주소 끝에 `/docs`를 붙인 API 서버 문서에서 다음 요청을 시험할 수 있습니다.
 

@@ -1,0 +1,8 @@
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+/SPOT/data/full/
+/SPOT/input/
+/SPOT/results/
