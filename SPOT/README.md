@@ -1,0 +1,74 @@
+# S.P.O.T.
+
+AI개발환경의이해 기말 프로젝트 B팀. 서울에서 스터디카페 입지를 검토하는 예비 창업자가 **어느 행정동을 먼저 현장 조사할지** 비교할 수 있는 웹 서비스입니다. 자치구, 관측 날짜·시각, 최소 인구를 선택하면 API 서버가 행정동별 10~29세 내국인 생활인구 평균과 정제한 독서실·스터디카페 수를 계산합니다. Streamlit 화면에서 결과를 표와 그래프로 볼 수 있습니다.
+
+## 키 없이 웹 시연하기
+
+Python 3.10 이상을 준비하고 이 폴더에서 아래 명령을 실행합니다. 첫 설치에는 인터넷이 필요합니다. 마지막 명령은 조회 API와 화면을 함께 시작합니다. 노트북에서 브라우저가 자동으로 열리지 않으면 터미널에 표시된 화면 주소로 접속합니다. 기본 화면 포트는 8501이고 API 포트는 8765입니다. 종료할 때는 터미널에서 Ctrl+C를 누릅니다.
+
+Windows PowerShell
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe run_web.py
+```
+
+macOS·Linux
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python run_web.py
+```
+
+기본 실행은 API 키와 전체 원본 없이 **`data/sample/jongno/`의 실제 종로구 샘플**을 읽습니다.
+
+1. 첫 화면에 종로구 **17개 동**, 시설 **33곳**, 시설 0곳인 동 **6개**와 표·그래프가 표시됩니다.
+2. 관측 날짜나 시각을 변경하고 **조건 적용**을 누르면 결과가 바뀝니다. 서울 전체 데이터로 실행하면 서울 전체 또는 자치구를 선택할 수 있습니다.
+3. **최소 평균 생활인구**를 `1000000`으로 설정하면 결과 0개 안내가 표시됩니다. `0`으로 되돌려 **조건 적용**을 누르면 결과가 다시 표시됩니다.
+4. **데이터 기준과 해석**에서 두 자료의 시점 차이와 건수 처리 기준을 확인할 수 있습니다.
+
+## 팀에 비공개 사이트로 보여주기
+
+`app_cloud.py`는 저장소에 포함된 종로구 샘플 CSV에서 같은 지표를 계산합니다. 웹 링크는 Streamlit Community Cloud가 제공하고, 팀원은 초대받은 계정으로 로그인해 화면을 볼 수 있습니다.
+
+1. GitHub에 **Private** 저장소를 만들고 프로젝트 파일과 `data/sample/`을 올립니다. 인증키가 든 `.env`는 PC에 둡니다.
+2. Streamlit Community Cloud에 GitHub로 로그인한 뒤 **Create app → Yup, I have an app**을 선택합니다. 비공개 저장소에 접근할 수 있도록 권한을 연결합니다.
+3. 저장소, 브랜치(보통 `main`), **Main file path에 `app_cloud.py`**를 입력하고 **Deploy**를 누릅니다. 종로구 샘플은 저장소 파일로 실행되므로 Secrets의 입력란은 비워둡니다. [배포 방법](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy)
+4. **App settings → Sharing**에서 **Only specific people can view this app**을 확인합니다. 앱의 **Share**에서 팀원 이메일을 입력해 **Invite**하면 브라우저로 여는 링크가 전달됩니다. 화면만 보여줄 때는 앱 보기 권한을 사용합니다. [비공개 앱 공유 방법](https://docs.streamlit.io/deploy/streamlit-community-cloud/share-your-app)
+
+배포용 파일을 PC에서 시험하려면, 패키지 설치 뒤 가상환경의 Python으로 `python -m streamlit run app_cloud.py`를 실행합니다. 수업 시연의 API 서버 연동은 위의 `run_web.py`로 재현합니다.
+
+## 데이터와 계산 기준
+
+생활인구는 **2026년 10월 24일~11월 20일, 매일 00~23시** 서울시 Open API로 수집한 팀의 저장본입니다. 경쟁시설은 **2026년 9월 30일 기준** 서울 상가 배포 CSV에서 정제한 자료입니다. 결과는 9월 말 시설 현황과 그 이후의 생활인구를 결합한 것입니다. 출처: 서울특별시·KT, 서울시 통신데이터. [행정동별 서울 생활인구(250m)](https://data.seoul.go.kr/dataList/OA-23016/S/1/datasetView.do), [소상공인시장진흥공단 상가(상권)정보 파일데이터](https://www.data.go.kr/data/15083033/fileData.do)
+
+- **생활인구**는 행정동·일자·시각마다 남녀 각각의 10~14세, 15~19세, 20~24세, 25~29세 값 8개를 합산합니다. 하나라도 비식별값 `*`이면 해당 관측행을 평균의 합계와 분모에서 제외합니다. 선택한 기간·시각의 유효 관측에 같은 가중치를 적용합니다. 숫자 관측이 하나도 없는 동의 평균과 점수는 빈칸으로 표시합니다.
+- **시설 수**는 최종 시설 목록을 고유 상가업소번호 기준으로 다시 집계해 전체 동별 집계표와 대조했습니다. 0곳은 배포본에서 정제한 뒤 그 동에 집계된 대상 시설이 0곳이라는 뜻입니다.
+- **결합**은 행정동 코드의 공백을 제거하고 8자리 문자열로 맞춘 뒤 수행합니다. 서울시 기준의 8자리 코드 또는 끝에 `00`이 붙은 10자리 행정동 코드를 읽을 수 있습니다. [서울 생활인구 행정동 코드 안내](https://data.seoul.go.kr/dataVisual/seoul/seoulLivingPopulation.do)
+- **초안 순위**는 `10~29세 평균 생활인구 ÷ (시설 수 + 1)`입니다. 선택한 조건의 행정동 안에서 반올림 전 점수로 내림차순 정렬하고, 동점은 행정동 코드 오름차순으로 처리했습니다. 팀의 최종 순위 공식과 발표에 사용할 시간대는 확인 후 반영합니다.
+- **샘플 범위**는 서울 전체 427개 동 중 종로구 17개 동의 28일 관측과 이 동들에 속하는 시설 집계 전부입니다. 조회한 동의 범위에 따라 서울 전체 조회의 순위와 달라질 수 있습니다. [건수 검증표](docs/verification.md)
+
+## 서울 전체 데이터와 조회 API
+
+`data/full/`에 정리된 자료가 있으면 `run_web.py --data data/full`로 실행합니다.
+
+정리된 자료를 다시 만들려면 팀 생활인구 원본 `seoul_population_YYYYMMDD_raw.csv`를 `input/raw/`에 모으고, 최종 시설 목록과 전체 동별 집계표를 `input/`에 둡니다. 프로젝트 내 가상환경의 Python으로 실행합니다.
+
+```sh
+python prepare_data.py --raw-dir input/raw --facility-counts input/04b_행정동별_시설수_전체동.csv --facility-list input/03_최종_시설목록.csv --output data/full
+python run_web.py --data data/full
+```
+
+`prepare_data.py`가 동별 시설 건수를 재계산하고, 연령별 8개 값을 관측 단위로 정리해 `areas.csv`, `population.csv`, `verification.json`을 만듭니다. 원본과 전체 데이터 폴더는 로컬에 보관합니다. 새 서울시 API 호출을 추가할 때에는 과제 지침에 따라 프로젝트 루트의 `.env`에 `SEOUL_OPEN_DATA_API_KEY`를 설정합니다. 저장된 수집본을 사용하는 이 초안은 키 없이 실행됩니다.
+
+주소 끝에 `/docs`를 붙인 API 서버 문서에서 다음 요청을 시험할 수 있습니다.
+
+| 요청 | 동작 |
+| --- | --- |
+| `GET /api/options` | 선택 가능한 자치구와 날짜 범위 |
+| `GET /api/compare?start_date=2026-10-24&end_date=2026-11-20` | 조회 범위의 통계와 초안 순위. `district`, `start_hour`, `end_hour`, `min_population`을 추가해 필터링 |
+| 예외 응답 | 범위 밖 조건은 HTTP 400 또는 422. 맞는 동이 없으면 HTTP 200과 `{"count":0,"rows":[]}` |
+
+처음 만든 가상 데이터 CLI도 `python spot.py sample`로 실행할 수 있습니다. [요건정의서와 완료 기준](docs/requirements.md)

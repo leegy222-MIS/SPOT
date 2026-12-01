@@ -1,0 +1,99 @@
+import os
+from collections import defaultdict
+from dataclasses import dataclass
+from decimal import Decimal
+from pathlib import Path
+
+from spot import Population, csv_rows, dong_code, observation_time, population_value, scoped_code
+
+DEFAULT_DATA = Path(__file__).resolve().parent / "data" / "sample" / "jongno"
+
+
+@dataclass(frozen=True)
+class Area:
+    name: str
+    district: str
+    facilities: int
+
+
+class Analysis:
+    def __init__(self, folder=None):
+        if folder is None:
+            folder = Path(os.getenv("SPOT_DATA_DIR") or DEFAULT_DATA)
+        self.areas = {}
+        for source, row in csv_rows(
+            folder / "areas.csv", "dong_code", "dong_name", "district", "facility_count",
+        ):
+            code = dong_code(row["dong_code"], source)
+            count = int(row["facility_count"])
+            if code in self.areas or count < 0 or not row["dong_name"] or not row["district"]:
+                raise ValueError(f"{source} 행정동 입력값 오류")
+            self.areas[code] = Area(row["dong_name"], row["district"], count)
+        self.districts = sorted({area.district for area in self.areas.values()})
+
+        self.observations = defaultdict(dict)
+        for source, row in csv_rows(folder / "population.csv", "date", "hour", "dong_code", "population"):
+            code = scoped_code(row["dong_code"], self.areas, source)
+            day, hour = observation_time(row, source)
+            group = self.observations[(day, hour)]
+            if code in group:
+                raise ValueError(f"{source} 중복 생활인구 관측행")
+            group[code] = population_value(row["population"], source)
+        if not self.observations:
+            raise ValueError("생활인구 관측행이 없습니다.")
+        self.first_day = min(day for day, _ in self.observations)
+        self.last_day = max(day for day, _ in self.observations)
+        self.is_sample = folder.resolve() == DEFAULT_DATA.resolve()
+
+    def options(self):
+        return {
+            "districts": self.districts,
+            "start_date": self.first_day.isoformat(),
+            "end_date": self.last_day.isoformat(),
+            "is_sample": self.is_sample,
+        }
+
+    def compare(self, district, start, end, start_hour, end_hour, min_population):
+        if district and district not in self.districts:
+            raise ValueError("제공되는 자치구를 선택해 주세요.")
+        if not self.first_day <= start <= end <= self.last_day:
+            raise ValueError("분석 기간이 데이터 날짜 범위를 벗어났거나 순서가 바뀌었습니다.")
+        if start_hour > end_hour:
+            raise ValueError("시작 시각은 종료 시각보다 늦을 수 없습니다.")
+        stats = {code: Population() for code, area in self.areas.items()
+                 if not district or area.district == district}
+        for (day, hour), group in self.observations.items():
+            if start <= day <= end and start_hour <= hour <= end_hour:
+                for code in stats.keys() & group.keys():
+                    value = group[code]
+                    if value is None:
+                        stats[code].suppressed += 1
+                    else:
+                        stats[code].numeric += 1
+                        stats[code].total += value
+
+        scores = []
+        for code, population in stats.items():
+            if not population.numeric and not population.suppressed:
+                continue
+            average = population.mean()
+            if min_population and (average is None or average < min_population):
+                continue
+            area = self.areas[code]
+            score = None if average is None else average / (area.facilities + 1)
+            scores.append((score, code, average, area, population))
+        scores.sort(key=lambda item: (item[0] is None, -(item[0] or Decimal(0)), item[1]))
+        return [
+            {
+                "rank": rank if score is not None else None,
+                "dong_code": code,
+                "dong_name": area.name,
+                "district": area.district,
+                "mean_population": None if average is None else float(round(average, 2)),
+                "facility_count": area.facilities,
+                "score": None if score is None else float(round(score, 2)),
+                "valid_observations": population.numeric,
+                "suppressed_observations": population.suppressed,
+            }
+            for rank, (score, code, average, area, population) in enumerate(scores, 1)
+        ]

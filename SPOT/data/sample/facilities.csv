@@ -1,0 +1,7 @@
+facility_id,dong_code,decision,reason
+DEMO-001,1199910100,include,스터디카페
+DEMO-002,1199910100,include,독서실
+DEMO-003,1199910300,include,스터디카페
+DEMO-004,1199910400,include,독서실
+DEMO-005,1199910200,exclude,고시원
+DEMO-002,11999101,include,독서실
