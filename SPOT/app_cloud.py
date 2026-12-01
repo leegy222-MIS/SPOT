@@ -1,28 +1,34 @@
-"""Streamlit Community Cloud entry point using the included sample CSVs."""
+"""Streamlit Community Cloud entry point for the Seoul-wide dataset."""
 
 import csv
 from datetime import date
+from pathlib import Path
 
 import streamlit as st
 
-from analysis import Analysis, DEFAULT_DATA
+from analysis import Analysis
 from app import render_app
+
+SEOUL_DATA = Path(__file__).resolve().parent / "data" / "deploy" / "seoul"
 
 
 @st.cache_resource
-def load_sample():
+def load_seoul():
     try:
-        return Analysis(DEFAULT_DATA)
+        return Analysis(SEOUL_DATA)
     except (OSError, ValueError, csv.Error) as error:
-        raise ValueError("종로구 샘플 CSV를 읽을 수 없습니다. 저장소의 data/sample/jongno 폴더를 확인해 주세요.") from error
+        raise ValueError(
+            "서울 전체 분석 데이터를 읽을 수 없습니다. 저장소의 "
+            "SPOT/data/deploy/seoul 폴더에 areas.csv와 population.csv가 있는지 확인해 주세요."
+        ) from error
 
 
 def get_options():
-    return load_sample().options()
+    return load_seoul().options()
 
 
 def get_rows(filters):
-    return load_sample().compare(
+    return load_seoul().compare(
         filters["district"],
         date.fromisoformat(filters["start_date"]),
         date.fromisoformat(filters["end_date"]),
