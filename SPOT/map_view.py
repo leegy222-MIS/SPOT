@@ -38,67 +38,68 @@ def select_district(chart_key, districts):
             set_district(district)
 
 
-def show_district_map(rows, districts, current):
-    st.subheader("서울 자치구 지도")
-    st.caption("지도에서 자치구를 선택하면 상단 조회 조건과 후보 탐색의 순위표가 바뀝니다.")
-    map_column, results_column = st.columns((2.25, 1), gap="large")
+def show_district_map(districts, current):
+    st.html('<h2 class="spot-section-title">서울 자치구 지도</h2>')
+    if len(districts) > 1:
+        st.caption("자치구를 눌러 행정동 순위를 좁혀 보세요.")
+    else:
+        st.caption(f"교차 실행 샘플은 {districts[0]}만 조회할 수 있습니다.")
 
-    with map_column:
+    with st.container(key="spot_map"):
         try:
             boundaries = load_boundaries()
         except (OSError, ValueError, KeyError):
-            st.warning("지도 파일을 불러오지 못했습니다. 상단의 자치구 선택으로 조회할 수 있습니다.")
+            st.warning("지도를 불러오지 못했습니다. 상단의 자치구 선택으로 조회할 수 있습니다.")
         else:
             records = []
             for feature in boundaries:
                 props = feature["properties"]
                 district = props["district"]
                 available = district in districts
+                selected = district == current
                 records.append({
                     **feature,
                     "district": district,
                     "longitude": props["label_lon"],
                     "latitude": props["label_lat"],
-                    "fill": "#315a56" if district == current else "#dbe5df" if available else "#edeae0",
-                    "text_color": "#ffffff" if district == current else "#213c37" if available else "#666658",
-                    "access": "조회 가능" if available else "샘플 범위 밖",
+                    "fill": "#164a40" if selected else "#d8e4da" if available else "#e5e5db",
+                    "text_color": "#ffffff" if selected else "#21443b" if available else "#64695d",
+                    "access": "선택한 자치구" if selected else "조회 가능" if available else "샘플 범위 밖",
                 })
             base = alt.Chart(alt.InlineData(values=records))
             pick = alt.selection_point(name="district_pick", fields=["district"], toggle=False, clear=False)
-            shapes = base.mark_geoshape(stroke="#f8f6ee", strokeWidth=1.4, cursor="pointer").encode(
-                color=alt.Color("fill:N", scale=None, legend=None),
-                tooltip=[alt.Tooltip("district:N", title="자치구"), alt.Tooltip("access:N", title="조회")],
+            hover = alt.selection_point(
+                name="district_hover", fields=["district"], on="pointerover", clear="pointerout", empty=False,
             )
-            labels = base.mark_text(fontSize=11, fontWeight=600, cursor="pointer").encode(
+            shapes = base.mark_geoshape(strokeWidth=1.3, cursor="pointer").encode(
+                color=alt.Color("fill:N", scale=None, legend=None),
+                stroke=alt.condition(hover, alt.value("#42736a"), alt.value("#f8f7f0")),
+                tooltip=[alt.Tooltip("district:N", title="자치구"), alt.Tooltip("access:N", title="조회")],
+            ).add_params(hover)
+            labels = base.mark_text(fontSize=10, fontWeight=600, cursor="pointer").encode(
                 longitude="longitude:Q", latitude="latitude:Q", text="district:N",
                 color=alt.Color("text_color:N", scale=None, legend=None),
             )
-            chart = (shapes + labels).project(type="mercator").add_params(pick).properties(height=360)
+            chart = (
+                (shapes + labels).project(type="mercator").add_params(pick)
+                .properties(height=316)
+                .configure(background="transparent", padding={"left": 8, "right": 8, "top": 12, "bottom": 12})
+                .configure_view(strokeWidth=0)
+            )
             key = f"spot_district_map_{st.session_state.get('spot_map_version', 0)}"
             st.altair_chart(
-                chart, width="stretch", key=key, selection_mode="district_pick",
+                chart, width="stretch", theme=None, key=key, selection_mode="district_pick",
                 on_select=lambda: select_district(key, districts),
             )
-            st.caption(
-                "통계청 SGIS의 공공누리 제1유형 경계를 vuski/admdongkor에서 가공한 자료입니다. "
-                "자치구로 병합·단순화했습니다. "
-                "[통계청 SGIS](https://sgis.kostat.go.kr) · "
-                "[vuski/admdongkor](https://github.com/vuski/admdongkor) · "
-                "[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)"
-            )
 
-    with results_column.container(border=True):
-        st.subheader(current or "서울 전체")
-        if len(districts) > 1:
-            st.button("서울 전체 보기", disabled=not current, on_click=reset_district, width="stretch")
-        else:
-            st.caption(f"키 없는 샘플의 조회 범위는 {districts[0]}입니다.")
-        if not rows:
-            st.info("현재 조회 조건에 맞는 행정동이 없습니다.")
-        elif any(row["rank"] is not None for row in rows):
-            st.markdown("**초안 순위 상위 후보**")
-            for row in [item for item in rows if item["rank"] is not None][:3]:
-                st.write(f"{row['rank']}위 · {row['dong_name']} ({row['district']})")
-            st.caption("전체 결과와 상세 수치는 후보 탐색 탭에서 확인할 수 있습니다.")
-        else:
-            st.caption("현재 조건에 숫자로 확인된 생활인구가 없어 순위를 표시할 수 없습니다.")
+    if len(districts) > 1 and current:
+        st.button("서울 전체 보기", on_click=reset_district)
+
+
+def show_map_credit():
+    with st.container(key="spot_map_footer"):
+        st.caption(
+            "지도 경계: [통계청 SGIS](https://sgis.kostat.go.kr) 공공누리 제1유형 자료를 "
+            "[vuski/admdongkor](https://github.com/vuski/admdongkor)에서 가공했습니다. "
+            "자치구로 병합·단순화했습니다. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)"
+        )

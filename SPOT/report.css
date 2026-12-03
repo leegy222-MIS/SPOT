@@ -1,0 +1,188 @@
+/* Warm paper, compact controls, and an atlas-led workspace for S.P.O.T. */
+:root {
+    --spot-paper: #f8f7f0;
+    --spot-ink: #172d28;
+    --spot-muted: #4d6058;
+    --spot-teal: #164a40;
+    --spot-accent: #a04b25;
+    --spot-rule: #cdd3c8;
+    --spot-wash: #eeefe6;
+    --spot-focus: #226d60;
+    --spot-serif: "Noto Serif KR", "Noto Serif CJK KR", "Nanum Myeongjo", AppleMyungjo, Batang, Georgia, serif;
+}
+.block-container {
+    max-width: 1320px;
+    padding: 3.15rem 2.5rem 2.5rem;
+}
+.stApp button:focus-visible, .stApp a:focus-visible, .stApp input:focus-visible {
+    outline: 2px solid var(--spot-focus);
+    outline-offset: 2px;
+}
+.spot-header {
+    border-top: 3px solid var(--spot-teal);
+    padding: .7rem 0 .9rem;
+}
+.spot-brand {
+    font: 750 1.15rem/1.2 var(--spot-serif);
+    color: var(--spot-teal);
+    margin-bottom: .65rem;
+}
+.spot-header h1 {
+    color: var(--spot-ink);
+    font: 700 clamp(1.7rem, 3.4vw, 2.95rem)/1.15 var(--spot-serif);
+    letter-spacing: -.045em;
+    margin: 0;
+    padding: 0;
+    overflow-wrap: break-word;
+    word-break: keep-all;
+}
+.spot-header p {
+    color: var(--spot-muted);
+    margin: .55rem 0 0;
+    font-size: .96rem;
+    word-break: keep-all;
+}
+.st-key-spot_query [data-testid="stForm"] {
+    border-radius: 3px;
+    background: var(--spot-wash);
+    border-color: var(--spot-rule);
+    padding: .65rem .85rem .75rem;
+}
+.st-key-spot_query [data-testid="stWidgetLabel"] p { font-size: .82rem; }
+.st-key-spot_workspace {
+    border-top: 1px solid var(--spot-rule);
+    padding-top: 1.05rem;
+}
+.st-key-spot_workspace > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
+    min-width: 0;
+}
+.st-key-spot_workspace > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] + [data-testid="stColumn"] {
+    border-inline-start: 1px solid var(--spot-rule);
+    padding-inline-start: 1.6rem;
+}
+.st-key-spot_workspace h2, .spot-section-title {
+    color: var(--spot-ink);
+    font: 700 clamp(1.35rem, 2.35vw, 1.95rem)/1.25 var(--spot-serif);
+    letter-spacing: -.035em;
+    padding: 0;
+}
+.spot-section-title { margin: 0; }
+.spot-counts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .5rem;
+    margin: 0;
+    padding: .55rem 0;
+    border-block: 1px solid var(--spot-rule);
+}
+.spot-counts > div { min-width: 0; }
+.spot-counts > div + div {
+    border-inline-start: 1px solid var(--spot-rule);
+    padding-inline-start: .75rem;
+}
+.spot-counts dt { color: var(--spot-muted); font-size: .78rem; line-height: 1.35; }
+.spot-counts dd {
+    color: var(--spot-teal);
+    font: 700 clamp(1.17rem, 2.15vw, 1.8rem)/1.25 var(--spot-serif);
+    font-variant-numeric: tabular-nums;
+    margin: .13rem 0 0;
+    white-space: nowrap;
+}
+.st-key-spot_workspace [data-testid="stDataFrame"] {
+    max-width: 100%;
+    border-radius: 2px;
+}
+.st-key-spot_map [data-testid="stVegaLiteChart"] {
+    border: 1px solid var(--spot-rule);
+    border-radius: 3px;
+    background: var(--spot-wash);
+    overflow: clip;
+}
+.st-key-spot_shortlist {
+    border-top: 1px solid var(--spot-rule);
+    padding-top: .8rem;
+}
+.st-key-spot_comparison_reason {
+    background: var(--spot-wash);
+    border-inline-start: 3px solid var(--spot-teal);
+    padding: .8rem 1rem;
+}
+.st-key-spot_comparison_reason h3, .st-key-spot_hourly h3 {
+    color: var(--spot-teal);
+    font-family: var(--spot-serif);
+    font-size: 1.32rem;
+}
+.spot-comparison-values {
+    border-collapse: collapse;
+    width: 100%;
+    table-layout: fixed;
+    color: var(--spot-ink);
+    font-variant-numeric: tabular-nums;
+}
+.spot-comparison-values td, .spot-comparison-values th {
+    padding: .55rem .4rem;
+    border-bottom: 1px solid var(--spot-rule);
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+.spot-comparison-values thead th { color: var(--spot-teal); }
+.spot-comparison-values th:first-child { text-align: left; width: 34%; }
+.spot-comparison-values tbody th { color: var(--spot-muted); font-weight: 500; }
+.spot-comparison-values small { color: var(--spot-muted); font-weight: 400; display: block; }
+.st-key-spot_map_footer {
+    border-top: 1px solid var(--spot-rule);
+    padding-top: .4rem;
+}
+@media (max-width: 1050px) {
+    .block-container { padding-inline: 1.45rem; }
+    .st-key-spot_query [data-testid="stHorizontalBlock"] {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: .45rem .8rem;
+        align-items: end;
+    }
+    .st-key-spot_query [data-testid="stColumn"] { min-width: 0; width: auto; }
+    .st-key-spot_workspace > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] + [data-testid="stColumn"] {
+        padding-inline-start: 1rem;
+    }
+}
+@media (max-width: 760px) {
+    .block-container { padding: 2.85rem .9rem 1.5rem; }
+    .spot-header { padding-bottom: .35rem; }
+    .spot-header p { font-size: .88rem; }
+    .st-key-spot_query [data-testid="stHorizontalBlock"] {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .st-key-spot_workspace > [data-testid="stHorizontalBlock"] { display: grid; gap: .85rem; }
+    .st-key-spot_workspace > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
+        min-width: 0;
+        width: 100%;
+    }
+    .st-key-spot_workspace > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] + [data-testid="stColumn"] {
+        border-inline-start: 0;
+        border-top: 1px solid var(--spot-rule);
+        padding: .8rem 0 0;
+    }
+    .spot-counts > div + div { padding-inline-start: .45rem; }
+    .spot-comparison-values { font-size: .86rem; }
+}
+.spot-series {
+    color: var(--spot-muted);
+    display: flex;
+    flex-wrap: wrap;
+    gap: .35rem 1rem;
+    margin: 0;
+    font-size: .85rem;
+}
+.spot-series span::before {
+    content: "";
+    display: inline-block;
+    width: 1rem;
+    margin-right: .35rem;
+    vertical-align: middle;
+    border-top: 3px solid var(--spot-teal);
+}
+.spot-series span + span::before {
+    border-top-style: dashed;
+    border-color: var(--spot-accent);
+}
