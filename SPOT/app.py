@@ -20,7 +20,7 @@ API_URL = os.getenv("SPOT_API_URL", "http://127.0.0.1:8765").rstrip("/")
 
 REPORT_STYLE = Path(__file__).with_name("report.css")
 PAGE_HEADER = """
-<header class="spot-header">
+<header class="spot-header{cover_class}">
   <div class="spot-brand">S.P.O.T.</div>
   <h1>서울 스터디카페 입지 리포트</h1>
   <p>자치구를 골라 10~29세 생활인구와 경쟁시설을 살펴보고, 먼저 조사할 동을 정하세요.</p>
@@ -323,7 +323,7 @@ def render_app(get_options, get_rows, get_hourly):
     compare_page = st.Page(compare, title="후보 비교", url_path="compare")
     page = st.navigation([explore_page, compare_page], position="hidden")
     st.html(REPORT_STYLE)
-    st.html(PAGE_HEADER)
+    st.html(PAGE_HEADER.format(cover_class=" spot-header--explore" if page == explore_page else ""))
 
     try:
         options = get_options()
