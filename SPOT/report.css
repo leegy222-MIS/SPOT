@@ -1,12 +1,8 @@
 /* Warm paper, compact controls, and an atlas-led workspace for S.P.O.T. */
 :root {
-    --spot-paper: #f7f3e9;
     --spot-ink: #172d28;
     --spot-muted: #4d6058;
     --spot-teal: #18594f;
-    --spot-cover: #163f38;
-    --spot-cover-gold: #efd18a;
-    --spot-cover-copy: #dce9dc;
     --spot-rule: #d5cfc0;
     --spot-sand: #f0e5cb;
     --spot-sand-rule: #d7c7a4;
@@ -35,7 +31,6 @@
     outline-offset: 2px;
 }
 .spot-header {
-    border-top: 3px solid var(--spot-teal);
     padding: .7rem 0 .9rem;
 }
 .spot-brand {
@@ -58,15 +53,6 @@
     font-size: .96rem;
     word-break: keep-all;
 }
-.spot-header--explore {
-    background: var(--spot-cover);
-    border: 0;
-    border-inline-start: 4px solid var(--spot-cover-gold);
-    padding: .85rem 1.45rem 1rem;
-}
-.spot-header--explore .spot-brand { color: var(--spot-cover-gold); }
-.spot-header--explore h1 { color: var(--spot-paper); }
-.spot-header--explore p { color: var(--spot-cover-copy); }
 .st-key-spot_query [data-testid="stForm"] {
     border-radius: 3px;
     background: var(--spot-sand);
@@ -196,7 +182,6 @@
 @media (max-width: 760px) {
     .block-container { padding: 2.85rem .9rem 1.5rem; }
     .spot-header { padding-bottom: .35rem; }
-    .spot-header--explore { padding: .75rem .85rem .85rem; }
     .spot-header p { font-size: .88rem; }
     .st-key-spot_query [data-testid="stHorizontalBlock"] {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -244,11 +229,12 @@
     display: block;
     flex: none;
     background-repeat: no-repeat;
+    /* The originals have a light background that blends with the report surfaces. */
+    mix-blend-mode: darken;
 }
 .spot-brand-art {
     width: clamp(5.25rem, 16vw, 8.15rem);
     aspect-ratio: 560 / 618;
-    background-color: var(--spot-paper);
     background-image: var(--spot-logo-image);
     background-size: 245.72% 124.27%;
     background-position: 50% 54%;
