@@ -1,5 +1,6 @@
 """Show district boundaries and connect map clicks to the analysis filters."""
 
+from html import escape
 import json
 from pathlib import Path
 
@@ -38,12 +39,20 @@ def select_district(chart_key, districts):
             set_district(district)
 
 
-def show_district_map(districts, current):
-    st.html('<h2 class="spot-section-title">서울 자치구 지도</h2>')
-    if len(districts) > 1:
-        st.caption("자치구를 눌러 행정동 순위를 좁혀 보세요.")
+def show_district_map(districts, current, has_poses):
+    caption = (
+        "자치구를 눌러 행정동 순위를 좁혀 보세요."
+        if len(districts) > 1 else f"교차 실행 샘플은 {districts[0]}만 조회할 수 있습니다."
+    )
+    if has_poses:
+        st.html(
+            '<div class="spot-mascot-heading"><div><h2 class="spot-section-title">서울 자치구 지도</h2>'
+            f'<p>{escape(caption)}</p></div>'
+            '<span class="spot-pose spot-pose--survey" aria-hidden="true"></span></div>'
+        )
     else:
-        st.caption(f"교차 실행 샘플은 {districts[0]}만 조회할 수 있습니다.")
+        st.html('<h2 class="spot-section-title">서울 자치구 지도</h2>')
+        st.caption(caption)
 
     with st.container(key="spot_map"):
         try:

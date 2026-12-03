@@ -1,3 +1,4 @@
+from base64 import b64encode
 from datetime import date
 from decimal import Decimal
 from html import escape
@@ -19,11 +20,15 @@ load_dotenv()
 API_URL = os.getenv("SPOT_API_URL", "http://127.0.0.1:8765").rstrip("/")
 
 REPORT_STYLE = Path(__file__).with_name("report.css")
+ARTWORK_DIR = Path(__file__).with_name("assets")
 PAGE_HEADER = """
 <header class="spot-header{cover_class}">
-  <div class="spot-brand">S.P.O.T.</div>
-  <h1>서울 스터디카페 입지 리포트</h1>
-  <p>자치구를 골라 10~29세 생활인구와 경쟁시설을 살펴보고, 먼저 조사할 동을 정하세요.</p>
+  <div>
+    {wordmark}
+    <h1>서울 스터디카페 입지 리포트</h1>
+    <p>자치구를 골라 10~29세 생활인구와 경쟁시설을 살펴보고, 먼저 조사할 동을 정하세요.</p>
+  </div>
+  {logo}
 </header>
 """
 CANDIDATE_COLORS = ["#a54b34", "#4657a4"]
@@ -40,6 +45,31 @@ RESULT_COLUMNS = {
     "facility_count": "시설 수",
     "score": "초안 점수",
 }
+
+
+def artwork_url(stem):
+    for extension, subtype in (("png", "png"), ("jpg", "jpeg"), ("jpeg", "jpeg"), ("webp", "webp")):
+        path = ARTWORK_DIR / f"{stem}.{extension}"
+        if path.is_file():
+            encoded = b64encode(path.read_bytes()).decode("ascii")
+            return f"data:image/{subtype};base64,{encoded}"
+    return ""
+
+
+def show_header(is_overview, logo_url, poses_url):
+    if logo_url or poses_url:
+        st.html(
+            f'<style>:root {{ --spot-logo-image: url("{logo_url}");'
+            f'--spot-poses-image: url("{poses_url}"); }}</style>'
+        )
+    cover_class = " spot-header--explore" if is_overview else ""
+    wordmark = '<div class="spot-brand">S.P.O.T.</div>'
+    logo = ""
+    if logo_url:
+        cover_class += " spot-header--illustrated"
+        wordmark = ""
+        logo = '<span class="spot-brand-art" role="img" aria-label="S.P.O.T. 부엉이 로고"></span>'
+    st.html(PAGE_HEADER.format(cover_class=cover_class, wordmark=wordmark, logo=logo))
 
 
 def request_api(path, params=None):
@@ -93,7 +123,7 @@ def show_counts(rows):
     st.html(f'<dl class="spot-counts">{items}</dl>')
 
 
-def show_rankings(rows, filters, rows_by_code, selected, compare_page):
+def show_rankings(rows, filters, rows_by_code, selected, compare_page, has_poses):
     if not rows:
         st.info("조회 결과가 0건입니다. 최소 평균 생활인구를 낮추거나 관측 기간·시각을 바꿔 보세요.")
         return
@@ -146,8 +176,13 @@ def show_rankings(rows, filters, rows_by_code, selected, compare_page):
             placeholder="행정동 이름으로 검색", on_change=update_shortlist,
         )
         if len(selected) == 2:
-            if st.button("후보 2곳 비교", type="primary", width="stretch"):
-                st.switch_page(compare_page)
+            with st.container(key="spot_compare_action"):
+                button_area = st
+                if has_poses:
+                    mascot, button_area = st.columns((1, 3), gap="small", vertical_alignment="center")
+                    mascot.html('<span class="spot-pose spot-pose--bingo" aria-hidden="true"></span>')
+                if button_area.button("후보 2곳 비교", type="primary", width="stretch"):
+                    st.switch_page(compare_page)
 
     with st.expander(DATA_NOTE_TITLE):
         st.write(DATA_NOTE)
@@ -243,10 +278,14 @@ def show_hourly(codes, rows_by_code, filters, get_hourly):
     st.altair_chart(chart, width="stretch", theme=None)
 
 
-def compare_candidates(rows_by_code, selected, filters, is_sample, get_hourly, explore_page):
+def compare_candidates(rows_by_code, selected, filters, is_sample, get_hourly, explore_page, has_poses):
     if st.button("지도·순위로 돌아가기"):
         st.switch_page(explore_page)
-    st.html('<h2 class="spot-section-title">후보 비교</h2>')
+    analysis_pose = '<span class="spot-pose spot-pose--analysis" aria-hidden="true"></span>' if has_poses else ""
+    st.html(
+        '<div class="spot-mascot-heading"><h2 class="spot-section-title">후보 비교</h2>'
+        f'{analysis_pose}</div>'
+    )
     show_scope(filters, is_sample)
     left, right = (rows_by_code[code] for code in selected)
     with st.container(key="spot_comparison_reason"):
@@ -307,23 +346,31 @@ def render_app(get_options, get_rows, get_hourly):
         with st.container(key="spot_workspace"):
             map_column, ranking_column = st.columns((.94, 1.06), gap="large")
             with map_column:
-                show_district_map(districts, filters["district"])
+                show_district_map(districts, filters["district"], has_poses)
+                if has_poses:
+                    st.html(
+                        '<div class="spot-welcome"><span class="spot-pose spot-pose--welcome" aria-hidden="true"></span>'
+                        '<p>순위표에서 동을 두 곳 담으면 생활인구와 경쟁시설을 한 화면에서 비교할 수 있어요.</p></div>'
+                    )
             with ranking_column:
                 st.html('<h2 class="spot-section-title">행정동 순위</h2>')
                 show_scope(filters, options["is_sample"])
                 show_counts(rows)
-                show_rankings(rows, filters, rows_by_code, selected, compare_page)
+                show_rankings(rows, filters, rows_by_code, selected, compare_page, has_poses)
 
     def compare():
         if len(selected) != 2:
             st.switch_page(explore_page)
-        compare_candidates(rows_by_code, selected, filters, options["is_sample"], get_hourly, explore_page)
+        compare_candidates(rows_by_code, selected, filters, options["is_sample"], get_hourly, explore_page, has_poses)
 
     explore_page = st.Page(explore, title="서울 스터디카페 입지 리포트", default=True)
     compare_page = st.Page(compare, title="후보 비교", url_path="compare")
     page = st.navigation([explore_page, compare_page], position="hidden")
+    is_overview = page == explore_page
+    poses_url = artwork_url("spot-poses")
+    has_poses = bool(poses_url)
     st.html(REPORT_STYLE)
-    st.html(PAGE_HEADER.format(cover_class=" spot-header--explore" if page == explore_page else ""))
+    show_header(is_overview, artwork_url("spot-logo") if is_overview else "", poses_url)
 
     try:
         options = get_options()

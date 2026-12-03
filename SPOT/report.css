@@ -232,3 +232,79 @@
     border-top: 3px solid var(--candidate-color);
 }
 .spot-series-item.spot-candidate-b::before { border-top-style: dashed; }
+
+.spot-header--illustrated {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .8rem;
+}
+.spot-header--illustrated > div { min-width: 0; }
+.spot-brand-art, .spot-pose {
+    display: block;
+    flex: none;
+    background-repeat: no-repeat;
+}
+.spot-brand-art {
+    width: clamp(5.25rem, 16vw, 8.15rem);
+    aspect-ratio: 560 / 618;
+    background-color: var(--spot-paper);
+    background-image: var(--spot-logo-image);
+    background-size: 245.72% 124.27%;
+    background-position: 50% 54%;
+    border-radius: 3px;
+}
+.spot-mascot-heading, .spot-welcome {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .65rem;
+}
+.spot-mascot-heading p, .spot-welcome p {
+    color: var(--spot-muted);
+    font-size: .85rem;
+    margin: .25rem 0 0;
+    word-break: keep-all;
+}
+.spot-welcome {
+    justify-content: flex-start;
+    padding: .5rem .65rem;
+    background: var(--spot-sand);
+    border-inline-start: 2px solid var(--spot-sand-rule);
+}
+.spot-pose {
+    width: clamp(5rem, 11vw, 7.5rem);
+    background-image: var(--spot-poses-image);
+    border-radius: 2px;
+}
+/* Each viewport shows one pose from the supplied 1376 × 768 illustration sheet. */
+.spot-pose--welcome {
+    aspect-ratio: 540 / 340;
+    background-size: 254.81% 225.88%;
+    background-position: 15.55% 8.88%;
+}
+.spot-pose--survey {
+    aspect-ratio: 490 / 333;
+    background-size: 280.82% 230.63%;
+    background-position: 88.60% 11.49%;
+}
+.spot-pose--bingo {
+    aspect-ratio: 524 / 373;
+    background-size: 262.60% 205.90%;
+    background-position: 17.61% 96.71%;
+}
+.spot-pose--analysis {
+    aspect-ratio: 555 / 341;
+    background-size: 247.93% 225.22%;
+    background-position: 90.62% 96.96%;
+}
+@media (max-width: 760px) {
+    .spot-header--illustrated h1 { font-size: clamp(1.45rem, 6vw, 1.7rem); }
+    .st-key-spot_compare_action [data-testid="stHorizontalBlock"] {
+        display: grid;
+        grid-template-columns: 5.1rem minmax(0, 1fr);
+        gap: .55rem;
+        align-items: center;
+    }
+    .st-key-spot_compare_action [data-testid="stColumn"] { min-width: 0; width: 100%; }
+}
