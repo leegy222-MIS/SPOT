@@ -1,12 +1,19 @@
 /* Warm paper, compact controls, and an atlas-led workspace for S.P.O.T. */
 :root {
-    --spot-paper: #f8f7f0;
+    --spot-paper: #f7f3e9;
     --spot-ink: #172d28;
     --spot-muted: #4d6058;
-    --spot-teal: #164a40;
-    --spot-accent: #a04b25;
-    --spot-rule: #cdd3c8;
-    --spot-wash: #eeefe6;
+    --spot-teal: #18594f;
+    --spot-rule: #d5cfc0;
+    --spot-wash: #eee9dd;
+    --spot-atlas: #e7eef3;
+    --spot-atlas-rule: #bacdd6;
+    --spot-review: #f2e5bc;
+    --spot-review-rule: #8a692a;
+    --spot-brick: #a54b34;
+    --spot-brick-tint: #f2e2d9;
+    --spot-indigo: #4657a4;
+    --spot-indigo-tint: #e7e9f5;
     --spot-focus: #226d60;
     --spot-serif: "Noto Serif KR", "Noto Serif CJK KR", "Nanum Myeongjo", AppleMyungjo, Batang, Georgia, serif;
 }
@@ -93,9 +100,9 @@
     border-radius: 2px;
 }
 .st-key-spot_map [data-testid="stVegaLiteChart"] {
-    border: 1px solid var(--spot-rule);
+    border: 1px solid var(--spot-atlas-rule);
     border-radius: 3px;
-    background: var(--spot-wash);
+    background: var(--spot-atlas);
     overflow: clip;
 }
 .st-key-spot_shortlist {
@@ -103,8 +110,8 @@
     padding-top: .8rem;
 }
 .st-key-spot_comparison_reason {
-    background: var(--spot-wash);
-    border-inline-start: 3px solid var(--spot-teal);
+    background: var(--spot-review);
+    border-inline-start: 3px solid var(--spot-review-rule);
     padding: .8rem 1rem;
 }
 .st-key-spot_comparison_reason h3, .st-key-spot_hourly h3 {
@@ -125,7 +132,24 @@
     text-align: right;
     overflow-wrap: anywhere;
 }
-.spot-comparison-values thead th { color: var(--spot-teal); }
+.spot-comparison-values thead th { color: var(--spot-ink); }
+.spot-candidate-a {
+    --candidate-color: var(--spot-brick);
+    --candidate-tint: var(--spot-brick-tint);
+}
+.spot-candidate-b {
+    --candidate-color: var(--spot-indigo);
+    --candidate-tint: var(--spot-indigo-tint);
+}
+.spot-comparison-values thead th[class^="spot-candidate-"] {
+    background: var(--candidate-tint);
+    border-top: 2px solid var(--candidate-color);
+}
+.spot-candidate-mark {
+    color: var(--candidate-color);
+    font-size: .85em;
+    margin-inline-end: .25em;
+}
 .spot-comparison-values th:first-child { text-align: left; width: 34%; }
 .spot-comparison-values tbody th { color: var(--spot-muted); font-weight: 500; }
 .spot-comparison-values small { color: var(--spot-muted); font-weight: 400; display: block; }
@@ -174,15 +198,13 @@
     margin: 0;
     font-size: .85rem;
 }
-.spot-series span::before {
+.spot-series-item b { color: var(--candidate-color); }
+.spot-series-item::before {
     content: "";
     display: inline-block;
     width: 1rem;
     margin-right: .35rem;
     vertical-align: middle;
-    border-top: 3px solid var(--spot-teal);
+    border-top: 3px solid var(--candidate-color);
 }
-.spot-series span + span::before {
-    border-top-style: dashed;
-    border-color: var(--spot-accent);
-}
+.spot-series-item.spot-candidate-b::before { border-top-style: dashed; }

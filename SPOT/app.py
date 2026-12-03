@@ -26,6 +26,7 @@ PAGE_HEADER = """
   <p>자치구를 골라 10~29세 생활인구와 경쟁시설을 살펴보고, 먼저 조사할 동을 정하세요.</p>
 </header>
 """
+CANDIDATE_COLORS = ["#a54b34", "#4657a4"]
 DATA_NOTE_TITLE = "별표(*)와 시설 0곳"
 DATA_NOTE = (
     "10~29세 성별·연령별 항목 중 하나라도 비식별값(*)이면 그 동·일자·시각 관측행을 "
@@ -221,7 +222,7 @@ def show_hourly(codes, rows_by_code, filters, get_hourly):
                 axis=alt.Axis(values=[0, 6, 12, 18, 23], labelExpr="datum.value + '시'")),
         y=alt.Y("mean_population:Q", title="평균 생활인구 (명)"),
         color=alt.Color("candidate:N", title="행정동",
-                        scale=alt.Scale(domain=list(labels.values()), range=["#164a40", "#a04b25"]),
+                        scale=alt.Scale(domain=list(labels.values()), range=CANDIDATE_COLORS),
                         legend=None),
         strokeDash=alt.StrokeDash("candidate:N", legend=None,
                                   scale=alt.Scale(domain=list(labels.values()), range=[[1, 0], [5, 3]])),
@@ -235,7 +236,9 @@ def show_hourly(codes, rows_by_code, filters, get_hourly):
     ).properties(height=285).configure_axis(gridColor="#dce0d5", labelColor="#4d6058", titleColor="#172d28")
     first, second = labels.values()
     st.html(
-        f'<p class="spot-series"><span>{escape(first)}</span> <span>{escape(second)}</span></p>'
+        '<div class="spot-series" aria-label="그래프 범례">'
+        f'<span class="spot-series-item spot-candidate-a"><b>A</b> {escape(first)}</span>'
+        f'<span class="spot-series-item spot-candidate-b"><b>B</b> {escape(second)}</span></div>'
     )
     st.altair_chart(chart, width="stretch", theme=None)
 
@@ -259,8 +262,10 @@ def compare_candidates(rows_by_code, selected, filters, is_sample, get_hourly, e
         ("비식별 제외", *(f"{row['suppressed_observations']:,}행" for row in (left, right))),
     )
     header = "".join(
-        f'<th scope="col">{escape(row["dong_name"])}<small>{escape(row["district"])}</small></th>'
-        for row in (left, right)
+        f'<th scope="col" class="spot-candidate-{mark.lower()}">'
+        f'<b class="spot-candidate-mark">{mark}</b> {escape(row["dong_name"])}'
+        f'<small>{escape(row["district"])}</small></th>'
+        for mark, row in zip("AB", (left, right))
     )
     body = "".join(
         f'<tr><th scope="row">{name}</th><td>{a}</td><td>{b}</td></tr>' for name, a, b in values
