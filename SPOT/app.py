@@ -20,9 +20,9 @@ load_dotenv()
 API_URL = os.getenv("SPOT_API_URL", "http://127.0.0.1:8765").rstrip("/")
 
 REPORT_STYLE = Path(__file__).with_name("report.css")
-ARTWORK_DIR = Path(__file__).with_name("assets")
+ARTWORK_DIR = Path(__file__).with_name("static")
 PAGE_HEADER = """
-<header class="spot-header{cover_class}">
+<header class="spot-header{illustration_class}">
   <div>
     {wordmark}
     <h1>서울 스터디카페 입지 리포트</h1>
@@ -51,26 +51,30 @@ def artwork_url(stem):
     for extension, subtype in (("png", "png"), ("jpg", "jpeg"), ("jpeg", "jpeg"), ("webp", "webp")):
         path = ARTWORK_DIR / f"{stem}.{extension}"
         if path.is_file():
+            if st.get_option("server.enableStaticServing"):
+                base_path = st.get_option("server.baseUrlPath").strip("/")
+                prefix = f"/{base_path}" if base_path else ""
+                return f"{prefix}/app/static/{path.name}"
             encoded = b64encode(path.read_bytes()).decode("ascii")
             return f"data:image/{subtype};base64,{encoded}"
     return ""
 
 
-def show_header(is_overview, logo_url, poses_url, status_url):
+def show_header(logo_url, poses_url, status_url):
     if logo_url or poses_url or status_url:
         st.html(
             f'<style>:root {{ --spot-logo-image: url("{logo_url}");'
             f'--spot-poses-image: url("{poses_url}");'
             f'--spot-status-image: url("{status_url}"); }}</style>'
         )
-    cover_class = " spot-header--explore" if is_overview else ""
+    illustration_class = ""
     wordmark = '<div class="spot-brand">S.P.O.T.</div>'
     logo = ""
     if logo_url:
-        cover_class += " spot-header--illustrated"
+        illustration_class = " spot-header--illustrated"
         wordmark = ""
         logo = '<span class="spot-brand-art" role="img" aria-label="S.P.O.T. 부엉이 로고"></span>'
-    st.html(PAGE_HEADER.format(cover_class=cover_class, wordmark=wordmark, logo=logo))
+    st.html(PAGE_HEADER.format(illustration_class=illustration_class, wordmark=wordmark, logo=logo))
 
 
 def show_mascot_message(pose, message):
@@ -388,7 +392,7 @@ def render_app(get_options, get_rows, get_hourly):
     has_poses = bool(poses_url)
     has_status_poses = bool(status_url)
     st.html(REPORT_STYLE)
-    show_header(is_overview, artwork_url("spot-logo") if is_overview else "", poses_url, status_url)
+    show_header(artwork_url("spot-logo") if is_overview else "", poses_url, status_url)
 
     try:
         options = get_options()
