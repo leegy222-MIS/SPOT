@@ -48,13 +48,9 @@ RESULT_COLUMNS = {
 
 
 def artwork_url(stem):
-    for extension, subtype in (("png", "png"), ("jpg", "jpeg"), ("jpeg", "jpeg"), ("webp", "webp")):
+    for extension, subtype in (("webp", "webp"), ("png", "png"), ("jpg", "jpeg"), ("jpeg", "jpeg")):
         path = ARTWORK_DIR / f"{stem}.{extension}"
         if path.is_file():
-            if st.get_option("server.enableStaticServing"):
-                base_path = st.get_option("server.baseUrlPath").strip("/")
-                prefix = f"/{base_path}" if base_path else ""
-                return f"{prefix}/app/static/{path.name}"
             encoded = b64encode(path.read_bytes()).decode("ascii")
             return f"data:image/{subtype};base64,{encoded}"
     return ""
