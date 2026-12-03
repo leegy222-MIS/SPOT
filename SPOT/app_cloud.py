@@ -38,5 +38,11 @@ def get_rows(filters):
     )
 
 
+def get_hourly(codes, filters):
+    return load_seoul().hourly(
+        codes, date.fromisoformat(filters["start_date"]), date.fromisoformat(filters["end_date"]),
+    )
+
+
 if __name__ == "__main__":
-    render_app(get_options, get_rows)
+    render_app(get_options, get_rows, get_hourly)

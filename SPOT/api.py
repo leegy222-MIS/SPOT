@@ -43,3 +43,16 @@ def compare(
     except ValueError as error:
         raise HTTPException(400, str(error)) from error
     return {"count": len(rows), "rows": rows}
+
+
+@app.get("/api/hourly")
+def hourly(
+    start_date: date,
+    end_date: date,
+    dong_code: Annotated[list[str], Query(min_length=1, max_length=2)],
+):
+    try:
+        rows = get_analysis().hourly(dong_code, start_date, end_date)
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error
+    return {"rows": rows}

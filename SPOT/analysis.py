@@ -53,11 +53,14 @@ class Analysis:
             "is_sample": self.is_sample,
         }
 
+    def validate_period(self, start, end):
+        if not self.first_day <= start <= end <= self.last_day:
+            raise ValueError("분석 기간이 데이터 날짜 범위를 벗어났거나 순서가 바뀌었습니다.")
+
     def compare(self, district, start, end, start_hour, end_hour, min_population):
         if district and district not in self.districts:
             raise ValueError("제공되는 자치구를 선택해 주세요.")
-        if not self.first_day <= start <= end <= self.last_day:
-            raise ValueError("분석 기간이 데이터 날짜 범위를 벗어났거나 순서가 바뀌었습니다.")
+        self.validate_period(start, end)
         if start_hour > end_hour:
             raise ValueError("시작 시각은 종료 시각보다 늦을 수 없습니다.")
         stats = {code: Population() for code, area in self.areas.items()
@@ -65,12 +68,7 @@ class Analysis:
         for (day, hour), group in self.observations.items():
             if start <= day <= end and start_hour <= hour <= end_hour:
                 for code in stats.keys() & group.keys():
-                    value = group[code]
-                    if value is None:
-                        stats[code].suppressed += 1
-                    else:
-                        stats[code].numeric += 1
-                        stats[code].total += value
+                    stats[code].add(group[code])
 
         scores = []
         for code, population in stats.items():
@@ -97,3 +95,29 @@ class Analysis:
             }
             for rank, (score, code, average, area, population) in enumerate(scores, 1)
         ]
+
+    def hourly(self, codes, start, end):
+        self.validate_period(start, end)
+        if not 1 <= len(codes) <= 2 or len(set(codes)) != len(codes):
+            raise ValueError("서로 다른 행정동을 한 곳 또는 두 곳 선택해 주세요.")
+        if any(code not in self.areas for code in codes):
+            raise ValueError("분석 데이터에 있는 행정동 코드를 선택해 주세요.")
+
+        stats = {code: [Population() for _ in range(24)] for code in codes}
+        for (day, hour), group in self.observations.items():
+            if start <= day <= end:
+                for code in codes:
+                    if code in group:
+                        stats[code][hour].add(group[code])
+        rows = []
+        for code, hourly_stats in stats.items():
+            for hour, population in enumerate(hourly_stats):
+                average = population.mean()
+                rows.append({
+                    "dong_code": code,
+                    "hour": hour,
+                    "mean_population": None if average is None else float(round(average, 2)),
+                    "valid_observations": population.numeric,
+                    "suppressed_observations": population.suppressed,
+                })
+        return rows

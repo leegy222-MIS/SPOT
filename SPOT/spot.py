@@ -24,6 +24,13 @@ class Population:
     numeric: int = 0
     suppressed: int = 0
 
+    def add(self, value):
+        if value is None:
+            self.suppressed += 1
+        else:
+            self.total += value
+            self.numeric += 1
+
     def mean(self):
         return self.total / self.numeric if self.numeric else None
 
@@ -104,13 +111,7 @@ def read_population(path, dongs):
         seen.add(key)
         days.add(day)
         hours.add(hour)
-        value = population_value(row["population"], source)
-        stats = population[code]
-        if value is None:
-            stats.suppressed += 1
-        else:
-            stats.total += value
-            stats.numeric += 1
+        population[code].add(population_value(row["population"], source))
     if not seen:
         raise ValueError(f"{path} 생활인구 관측이 없습니다.")
     return population, {
