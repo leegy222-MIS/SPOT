@@ -308,3 +308,42 @@
     }
     .st-key-spot_compare_action [data-testid="stColumn"] { min-width: 0; width: 100%; }
 }
+
+.spot-mascot-message {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    background: var(--spot-sand);
+    border-inline-start: 2px solid var(--spot-sand-rule);
+    padding: .45rem .65rem;
+}
+.spot-mascot-message p {
+    color: var(--spot-ink);
+    font-size: .85rem;
+    margin: 0;
+    word-break: keep-all;
+}
+.spot-pose--calculating, .spot-pose--empty, .spot-pose--tip, .spot-pose--choice {
+    background-image: var(--spot-status-image);
+}
+/* Viewports for the four poses on the status illustration sheet. */
+.spot-pose--calculating {
+    aspect-ratio: 685 / 525;
+    background-size: 298.98% 217.71%;
+    background-position: 15.04% 6.47%;
+}
+.spot-pose--empty {
+    aspect-ratio: 764 / 497;
+    background-size: 268.06% 229.98%;
+    background-position: 93.07% 10.53%;
+}
+.spot-pose--tip {
+    aspect-ratio: 612 / 538;
+    background-size: 334.64% 212.45%;
+    background-position: 19.64% 96.20%;
+}
+.spot-pose--choice {
+    aspect-ratio: 785 / 535;
+    background-size: 260.89% 213.64%;
+    background-position: 90.66% 96.22%;
+}

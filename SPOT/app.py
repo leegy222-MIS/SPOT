@@ -56,11 +56,12 @@ def artwork_url(stem):
     return ""
 
 
-def show_header(is_overview, logo_url, poses_url):
-    if logo_url or poses_url:
+def show_header(is_overview, logo_url, poses_url, status_url):
+    if logo_url or poses_url or status_url:
         st.html(
             f'<style>:root {{ --spot-logo-image: url("{logo_url}");'
-            f'--spot-poses-image: url("{poses_url}"); }}</style>'
+            f'--spot-poses-image: url("{poses_url}");'
+            f'--spot-status-image: url("{status_url}"); }}</style>'
         )
     cover_class = " spot-header--explore" if is_overview else ""
     wordmark = '<div class="spot-brand">S.P.O.T.</div>'
@@ -70,6 +71,13 @@ def show_header(is_overview, logo_url, poses_url):
         wordmark = ""
         logo = '<span class="spot-brand-art" role="img" aria-label="S.P.O.T. 부엉이 로고"></span>'
     st.html(PAGE_HEADER.format(cover_class=cover_class, wordmark=wordmark, logo=logo))
+
+
+def show_mascot_message(pose, message):
+    st.html(
+        f'<div class="spot-mascot-message" role="status"><span class="spot-pose spot-pose--{pose}" '
+        f'aria-hidden="true"></span><p>{escape(message)}</p></div>'
+    )
 
 
 def request_api(path, params=None):
@@ -123,9 +131,13 @@ def show_counts(rows):
     st.html(f'<dl class="spot-counts">{items}</dl>')
 
 
-def show_rankings(rows, filters, rows_by_code, selected, compare_page, has_poses):
+def show_rankings(rows, filters, rows_by_code, selected, compare_page, has_poses, has_status_poses):
     if not rows:
-        st.info("조회 결과가 0건입니다. 최소 평균 생활인구를 낮추거나 관측 기간·시각을 바꿔 보세요.")
+        message = "조회 결과가 0건입니다. 최소 평균 생활인구를 낮추거나 관측 기간·시각을 바꿔 보세요."
+        if has_status_poses:
+            show_mascot_message("empty", message)
+        else:
+            st.info(message)
         return
 
     frame = pd.DataFrame(rows)
@@ -183,8 +195,12 @@ def show_rankings(rows, filters, rows_by_code, selected, compare_page, has_poses
                     mascot.html('<span class="spot-pose spot-pose--bingo" aria-hidden="true"></span>')
                 if button_area.button("후보 2곳 비교", type="primary", width="stretch"):
                     st.switch_page(compare_page)
+        elif len(selected) == 1 and has_status_poses:
+            show_mascot_message("choice", "비교할 동을 한 곳 더 골라 주세요.")
 
     with st.expander(DATA_NOTE_TITLE):
+        if has_status_poses:
+            show_mascot_message("tip", "같은 날짜와 시각에 조회된 생활인구와 경쟁시설 수를 함께 살펴보세요.")
         st.write(DATA_NOTE)
         st.caption("초안 점수는 평균 생활인구 ÷ (시설 수 + 1)로 계산합니다.")
     st.download_button(
@@ -356,7 +372,7 @@ def render_app(get_options, get_rows, get_hourly):
                 st.html('<h2 class="spot-section-title">행정동 순위</h2>')
                 show_scope(filters, options["is_sample"])
                 show_counts(rows)
-                show_rankings(rows, filters, rows_by_code, selected, compare_page, has_poses)
+                show_rankings(rows, filters, rows_by_code, selected, compare_page, has_poses, has_status_poses)
 
     def compare():
         if len(selected) != 2:
@@ -368,9 +384,11 @@ def render_app(get_options, get_rows, get_hourly):
     page = st.navigation([explore_page, compare_page], position="hidden")
     is_overview = page == explore_page
     poses_url = artwork_url("spot-poses")
+    status_url = artwork_url("spot-states") if is_overview else ""
     has_poses = bool(poses_url)
+    has_status_poses = bool(status_url)
     st.html(REPORT_STYLE)
-    show_header(is_overview, artwork_url("spot-logo") if is_overview else "", poses_url)
+    show_header(is_overview, artwork_url("spot-logo") if is_overview else "", poses_url, status_url)
 
     try:
         options = get_options()
@@ -444,11 +462,20 @@ def render_app(get_options, get_rows, get_hourly):
         st.session_state.pop("spot_filter_seed", None)
 
     filters = st.session_state.spot_filters
+    loading = None
+    if has_status_poses and filters != st.session_state.get("spot_last_lookup"):
+        loading = st.empty()
+        with loading.container():
+            show_mascot_message("calculating", "선택한 조건으로 행정동 순위를 계산하고 있어요.")
     try:
         rows = get_rows(filters)
     except ValueError as error:
         st.error(str(error))
         st.stop()
+    finally:
+        if loading is not None:
+            loading.empty()
+    st.session_state.spot_last_lookup = filters
 
     rows_by_code = {row["dong_code"]: row for row in rows}
     prior_codes = st.session_state.get("compare_codes", [])
