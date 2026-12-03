@@ -1,4 +1,5 @@
 from datetime import date
+from decimal import Decimal
 import json
 import os
 from urllib.error import HTTPError, URLError
@@ -9,6 +10,8 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 from dotenv import load_dotenv
+
+from map_view import DISTRICT_WIDGET_KEY, reset_map_selection, show_district_map
 
 load_dotenv()
 API_URL = os.getenv("SPOT_API_URL", "http://127.0.0.1:8765").rstrip("/")
@@ -117,7 +120,7 @@ RESULT_COLUMNS = {
 
 
 def request_api(path, params=None):
-    suffix = "?" + urlencode(params) if params else ""
+    suffix = "?" + urlencode(params, doseq=True) if params else ""
     try:
         with urlopen(API_URL + path + suffix, timeout=8) as response:
             return json.load(response)
@@ -226,7 +229,83 @@ def explore_candidates(rows, filters, selected_codes):
             population_chart(frame, filters["district"])
 
 
-def compare_candidates(rows_by_code):
+def candidate_label(row):
+    return f"{row['dong_name']} · {row['district']}"
+
+
+def compare_summary(left, right):
+    st.markdown("##### 순위가 갈린 이유")
+    if left["score"] is None or right["score"] is None:
+        st.write("한 곳 이상 숫자로 확인된 생활인구가 없어, 현재 조건에서 두 동의 점수를 비교할 수 없습니다.")
+        return
+
+    people_gap = Decimal(str(left["mean_population"])) - Decimal(str(right["mean_population"]))
+    facility_gap = left["facility_count"] - right["facility_count"]
+    if people_gap:
+        more_people = left if people_gap > 0 else right
+        people_text = f"{candidate_label(more_people)}의 평균 생활인구가 {abs(people_gap):,.2f}명 더 많습니다."
+    else:
+        people_text = "두 동의 표시된 평균 생활인구가 같습니다."
+    if facility_gap:
+        more_facilities = left if facility_gap > 0 else right
+        facility_text = f"{candidate_label(more_facilities)}에 집계된 시설이 {abs(facility_gap):,}곳 더 많습니다."
+    else:
+        facility_text = "두 동의 집계 시설 수가 같습니다."
+    st.write(f"{people_text} {facility_text}")
+    if left["score"] == right["score"]:
+        st.write("표시된 초안 점수는 같습니다. 순위는 반올림 전 점수와 행정동 코드를 기준으로 정합니다.")
+    else:
+        higher_score = left if left["score"] > right["score"] else right
+        lower_score = right if higher_score is left else left
+        winner_divisor = higher_score["facility_count"] + 1
+        other_divisor = lower_score["facility_count"] + 1
+        if winner_divisor < other_divisor:
+            reason = f"시설 수가 더 적어 점수를 계산할 때 나누는 값이 {winner_divisor:,} 대 {other_divisor:,}입니다."
+        elif winner_divisor == other_divisor:
+            reason = "두 동의 시설 수가 같아 평균 생활인구 차이가 점수에 반영됩니다."
+        else:
+            reason = "시설 수에 따른 나눗셈을 적용한 뒤에도 더 큰 생활인구가 점수 차이로 이어집니다."
+        st.write(
+            f"**{candidate_label(higher_score)}의 초안 점수가 더 높습니다.** {reason}"
+        )
+    st.caption("초안 점수는 평균 생활인구 ÷ (시설 수 + 1)로 계산합니다.")
+
+
+def show_hourly(codes, rows_by_code, filters, get_hourly):
+    st.subheader("시간대별 생활인구")
+    st.caption(
+        f"{filters['start_date']} ~ {filters['end_date']}의 00~23시를 시간대별로 비교합니다. "
+        "상단 시각 조건은 순위표에 적용됩니다."
+    )
+    try:
+        hourly_rows = get_hourly(codes, filters)
+    except ValueError as error:
+        st.warning(str(error))
+        return
+    if not any(row["mean_population"] is not None for row in hourly_rows):
+        st.info("선택한 기간에 그래프로 표시할 숫자 관측값이 없습니다.")
+        return
+    labels = {code: candidate_label(rows_by_code[code]) for code in codes}
+    frame = pd.DataFrame(hourly_rows)
+    frame["candidate"] = frame["dong_code"].map(labels)
+    chart = alt.Chart(frame).mark_line(point=True, strokeWidth=2.5).encode(
+        x=alt.X("hour:Q", title="시각", scale=alt.Scale(domain=[0, 23]),
+                axis=alt.Axis(values=[0, 6, 12, 18, 23], labelExpr="datum.value + '시'")),
+        y=alt.Y("mean_population:Q", title="평균 생활인구 (명)"),
+        color=alt.Color("candidate:N", title="행정동",
+                        scale=alt.Scale(domain=list(labels.values()), range=["#315a56", "#985b2f"])),
+        tooltip=[
+            alt.Tooltip("candidate:N", title="행정동"),
+            alt.Tooltip("hour:Q", title="시각", format="02d"),
+            alt.Tooltip("mean_population:Q", title="평균 생활인구", format=",.2f"),
+            alt.Tooltip("valid_observations:Q", title="유효 관측일"),
+            alt.Tooltip("suppressed_observations:Q", title="비식별 제외일"),
+        ],
+    ).properties(height=310)
+    st.altair_chart(chart, width="stretch")
+
+
+def compare_candidates(rows_by_code, filters, get_hourly):
     if not rows_by_code:
         st.info("현재 조회 조건에 비교할 동이 없습니다. 상단에서 조건을 변경해 주세요.")
         return
@@ -237,7 +316,7 @@ def compare_candidates(rows_by_code):
         options=list(rows_by_code),
         max_selections=2,
         key="compare_codes",
-        format_func=lambda code: f"{rows_by_code[code]['dong_name']} · {rows_by_code[code]['district']}",
+        format_func=lambda code: candidate_label(rows_by_code[code]),
         placeholder="행정동 이름 검색",
     )
     if not selected:
@@ -251,6 +330,9 @@ def compare_candidates(rows_by_code):
     for column, code in zip(st.columns(2), selected):
         with column:
             candidate_card(rows_by_code[code])
+    with st.container(border=True):
+        compare_summary(*(rows_by_code[code] for code in selected))
+    show_hourly(selected, rows_by_code, filters, get_hourly)
 
 
 def show_data_notes():
@@ -280,7 +362,7 @@ def show_data_notes():
         )
 
 
-def render_app(get_options, get_rows):
+def render_app(get_options, get_rows, get_hourly):
     st.set_page_config(page_title="S.P.O.T. | 서울 스터디카페 입지 비교", layout="wide")
     st.html(PAGE_HEADER)
 
@@ -306,6 +388,7 @@ def render_app(get_options, get_rows):
     if st.session_state.get("spot_defaults") != default:
         st.session_state.spot_defaults = default
         st.session_state.spot_filters = default
+        st.session_state[DISTRICT_WIDGET_KEY] = district_choices[0]
 
     with st.container(key="spot_query"):
         with st.form("filters"):
@@ -313,7 +396,7 @@ def render_app(get_options, get_rows):
             location, from_date, to_date, times, population, action = st.columns(
                 (1.05, 1.1, 1.1, 1.5, 1.35, .85), vertical_alignment="bottom",
             )
-            district = location.selectbox("자치구", district_choices)
+            district = location.selectbox("자치구", district_choices, key=DISTRICT_WIDGET_KEY)
             start = from_date.date_input(
                 "관측 시작일", first_day, min_value=first_day, max_value=last_day, format="YYYY-MM-DD",
             )
@@ -330,8 +413,11 @@ def render_app(get_options, get_rows):
             if start is None or end is None:
                 st.warning("시작일과 종료일을 모두 선택해 주세요.")
             else:
+                selected_district = "" if district == "서울 전체" else district
+                if selected_district != st.session_state.spot_filters["district"]:
+                    reset_map_selection()
                 st.session_state.spot_filters = {
-                    "district": "" if district == "서울 전체" else district,
+                    "district": selected_district,
                     "start_date": start.isoformat(),
                     "end_date": end.isoformat(),
                     "start_hour": hours[0],
@@ -365,14 +451,16 @@ def render_app(get_options, get_rows):
     if selected_codes != prior_codes:
         st.session_state.compare_codes = selected_codes
 
-    explore, compare, notes = st.tabs(["후보 탐색", "후보 비교", "데이터 기준"])
+    explore, map_tab, compare, notes = st.tabs(["후보 탐색", "서울 지도", "후보 비교", "데이터 기준"])
     with explore:
         if rows:
             explore_candidates(rows, filters, selected_codes)
         else:
             st.info("선택한 조건에 맞는 행정동이 0개입니다. 최소 평균 생활인구를 낮추거나 관측 기간·시각을 바꿔 보세요.")
     with compare:
-        compare_candidates(rows_by_code)
+        compare_candidates(rows_by_code, filters, get_hourly)
+    with map_tab:
+        show_district_map(rows, districts, filters["district"])
     with notes:
         show_data_notes()
 
@@ -381,4 +469,9 @@ if __name__ == "__main__":
     render_app(
         lambda: request_api("/api/options"),
         lambda filters: request_api("/api/compare", filters)["rows"],
+        lambda codes, filters: request_api("/api/hourly", {
+            "dong_code": codes,
+            "start_date": filters["start_date"],
+            "end_date": filters["end_date"],
+        })["rows"],
     )
