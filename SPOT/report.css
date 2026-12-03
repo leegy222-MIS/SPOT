@@ -277,7 +277,7 @@
     background-image: var(--spot-poses-image);
     border-radius: 2px;
 }
-/* Each viewport shows one pose from the supplied 1376 × 768 illustration sheet. */
+/* Each viewport shows one pose from the supplied 2752 × 1536 illustration sheet. */
 .spot-pose--welcome {
     aspect-ratio: 540 / 340;
     background-size: 254.81% 225.88%;

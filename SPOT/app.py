@@ -20,7 +20,7 @@ load_dotenv()
 API_URL = os.getenv("SPOT_API_URL", "http://127.0.0.1:8765").rstrip("/")
 
 REPORT_STYLE = Path(__file__).with_name("report.css")
-ARTWORK_DIR = Path(__file__).with_name("assets")
+ARTWORK_DIR = Path(__file__).with_name("static")
 PAGE_HEADER = """
 <header class="spot-header{cover_class}">
   <div>
@@ -51,6 +51,10 @@ def artwork_url(stem):
     for extension, subtype in (("png", "png"), ("jpg", "jpeg"), ("jpeg", "jpeg"), ("webp", "webp")):
         path = ARTWORK_DIR / f"{stem}.{extension}"
         if path.is_file():
+            if st.get_option("server.enableStaticServing"):
+                base_path = st.get_option("server.baseUrlPath").strip("/")
+                prefix = f"/{base_path}" if base_path else ""
+                return f"{prefix}/app/static/{path.name}"
             encoded = b64encode(path.read_bytes()).decode("ascii")
             return f"data:image/{subtype};base64,{encoded}"
     return ""
