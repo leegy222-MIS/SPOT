@@ -104,7 +104,7 @@ def show_rankings(rows, filters, rows_by_code, selected, compare_page):
     columns = ["rank", "dong_name", "mean_population", "facility_count", "score"]
     if not filters["district"]:
         columns.append("district")
-    st.caption("행을 골라 후보에 담으세요. 인구는 조회 조건의 평균 생활인구입니다.")
+    st.caption("행을 골라 후보에 담으세요. 평균 생활인구는 명, 시설 수는 곳 단위입니다.")
     table_key = "rankings_" + "_".join(str(value) for value in filters.values())
     event = st.dataframe(
         frame[columns],
@@ -118,7 +118,7 @@ def show_rankings(rows, filters, rows_by_code, selected, compare_page):
             "rank": st.column_config.NumberColumn("순위", width=32, format="%d"),
             "dong_name": st.column_config.TextColumn("행정동", width=88),
             "mean_population": st.column_config.NumberColumn("인구(명)", width=74, format="%.2f"),
-            "facility_count": st.column_config.NumberColumn("시설(곳)", width=47, format="%d"),
+            "facility_count": st.column_config.NumberColumn("시설", width=47, format="%d"),
             "score": st.column_config.NumberColumn("초안 점수", width=66, format="%.2f"),
             "district": st.column_config.TextColumn("자치구", width=75),
         },
