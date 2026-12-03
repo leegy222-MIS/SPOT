@@ -62,8 +62,8 @@ def show_district_map(districts, current):
                     "district": district,
                     "longitude": props["label_lon"],
                     "latitude": props["label_lat"],
-                    "fill": "#164a40" if selected else "#d8e4da" if available else "#e5e5db",
-                    "text_color": "#ffffff" if selected else "#21443b" if available else "#64695d",
+                    "fill": "#18594f" if selected else "#cedee5" if available else "#e7e3d9",
+                    "text_color": "#ffffff" if selected else "#253f4e" if available else "#53594f",
                     "access": "선택한 자치구" if selected else "조회 가능" if available else "샘플 범위 밖",
                 })
             base = alt.Chart(alt.InlineData(values=records))
@@ -73,7 +73,7 @@ def show_district_map(districts, current):
             )
             shapes = base.mark_geoshape(strokeWidth=1.3, cursor="pointer").encode(
                 color=alt.Color("fill:N", scale=None, legend=None),
-                stroke=alt.condition(hover, alt.value("#42736a"), alt.value("#f8f7f0")),
+                stroke=alt.condition(hover, alt.value("#427384"), alt.value("#f7fafb")),
                 tooltip=[alt.Tooltip("district:N", title="자치구"), alt.Tooltip("access:N", title="조회")],
             ).add_params(hover)
             labels = base.mark_text(fontSize=10, fontWeight=600, cursor="pointer").encode(
