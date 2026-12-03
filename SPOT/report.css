@@ -92,7 +92,7 @@
     padding: 0;
 }
 .spot-section-title { margin: 0; }
-.spot-counts {
+.st-key-spot_workspace .spot-counts {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 1px;
