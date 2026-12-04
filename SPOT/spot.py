@@ -159,7 +159,7 @@ def compare_dongs(dongs, population, facilities, sample):
         stats = population[code]
         mean = stats.mean()
         count = facilities[code]
-        score = mean / (count + 1) if sample and mean is not None else None
+        score = mean / count if sample and mean is not None and count > 0 else None
         rows.append({
             "dong_code": code, "dong_name": name, "mean_population": mean,
             "numeric_observations": stats.numeric,
