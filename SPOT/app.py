@@ -202,7 +202,7 @@ def show_rankings(rows, filters, rows_by_code, selected, compare_page, has_poses
         if has_status_poses:
             show_mascot_message("tip", "같은 날짜와 시각에 조회된 생활인구와 경쟁시설 수를 함께 살펴보세요.")
         st.write(DATA_NOTE)
-        st.caption("초안 점수는 평균 생활인구 ÷ (시설 수 + 1)로 계산합니다.")
+        st.caption("초안 점수는 '평균 생활인구 ÷ 시설 수'로 계산합니다.")
     st.download_button(
         "현재 결과 CSV 내려받기", csv_data, file_name="spot-results.csv",
         mime="text/csv", on_click="ignore",
