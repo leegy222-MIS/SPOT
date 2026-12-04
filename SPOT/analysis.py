@@ -78,7 +78,10 @@ class Analysis:
             if min_population and (average is None or average < min_population):
                 continue
             area = self.areas[code]
-            score = None if average is None else average / (area.facilities + 1)
+            if average is None or area.facilities == 0:
+                score = None
+            else:
+                score = average / area.facilities
             scores.append((score, code, average, area, population))
         scores.sort(key=lambda item: (item[0] is None, -(item[0] or Decimal(0)), item[1]))
         return [
