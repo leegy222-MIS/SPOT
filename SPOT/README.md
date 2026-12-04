@@ -58,14 +58,31 @@ python3 -m venv .venv
 
 `SPOT` 폴더에서 `python run_web.py --data data/deploy/seoul`을 실행하면 서울 전체에 대해 FastAPI와 화면을 함께 시연할 수 있습니다. 팀의 로컬 데이터가 `data/full/`에 있으면 `--data data/full`도 사용할 수 있습니다.
 
-정리된 자료를 다시 만들려면 팀 생활인구 원본 `seoul_population_YYYYMMDD_raw.csv`를 `input/raw/`에 모으고, 최종 시설 목록과 전체 동별 집계표를 `input/`에 둡니다. 프로젝트 내 가상환경의 Python으로 실행합니다.
+### 인증키가 있을 때 수집하고 다시 분석하기
+
+1. `SPOT`에서 `.env.example`을 `.env`로 복사합니다. `SEOUL_OPEN_DATA_API_KEY=` 오른쪽에 서울 열린데이터광장에서 발급받은 키를 넣습니다. `.env`는 Git에서 제외합니다.
+2. 가상환경의 Python으로 하루를 수집합니다. 시험 수집 디렉터리는 팀 원본과 구분됩니다. 서비스명은 `Spop250mLocalResdDong`이며, 조회 가능 범위는 서울시의 최근 자료 제공 기간을 따릅니다. [서울시 Open API 명세](https://data.seoul.go.kr/dataList/OA-23016/A/1/datasetView.do)
+
+```sh
+python collect_population.py --start-date 2026-11-20 --output input/api-check
+```
+
+   `--end-date`를 추가하면 종료일까지 하루씩 수집합니다. 같은 날짜의 파일이 있으면 재사용합니다. CLI의 Python은 Windows의 `.\.venv\Scripts\python.exe` 또는 macOS·Linux의 `.venv/bin/python`으로 바꿔 실행할 수 있습니다.
+
+3. 팀 생활인구 원본 `seoul_population_YYYYMMDD_raw.csv`를 `input/raw/`에 모으고, 팀의 최종 시설 목록과 전체 동별 집계표를 `input/`에 둡니다. 팀의 기존 분석 기간을 재현할 때는 28일 저장본을 사용합니다. 공개 API에서 같은 기간을 새로 받을 수 있다면 다음 명령으로 `input/raw/`에 저장할 수 있습니다.
+
+```sh
+python collect_population.py --start-date 2026-10-24 --end-date 2026-11-20 --output input/raw
+```
+
+4. 시설 CSV와 결합한 뒤 앱을 실행합니다. 새 기간을 분석할 때에는 시설 자료와의 기준 시점 차이를 기록합니다.
 
 ```sh
 python prepare_data.py --raw-dir input/raw --facility-counts input/04b_행정동별_시설수_전체동.csv --facility-list input/03_최종_시설목록.csv --output data/full
 python run_web.py --data data/full
 ```
 
-`prepare_data.py`가 동별 시설 건수를 재계산하고, 연령별 8개 값을 관측 단위로 정리해 `areas.csv`, `population.csv`, `verification.json`을 만듭니다. 배포 자료를 다시 만들 때는 `--output data/deploy/seoul`을 지정합니다. 이 폴더에는 동별 시설 집계와 10~29세 관측 합계 또는 `*` 표시만 담습니다. 새 서울시 API 호출을 추가할 때에는 과제 지침에 따라 프로젝트 폴더의 `.env`에 `SEOUL_OPEN_DATA_API_KEY`를 설정합니다. 저장된 수집본을 사용하는 이 초안은 키 없이 실행됩니다.
+수집 코드는 문서의 API 형식과 팀 원본 열을 바탕으로 추가했습니다. 페이지 분할, 응답 건수, 중복 행과 비식별 표시는 모의 응답으로 확인했습니다. 팀의 실제 수집 건수는 [수집 보고서](docs/collection_report.csv)에서 볼 수 있습니다. `prepare_data.py`는 동별 시설 건수를 재계산하고 `areas.csv`, `population.csv`, `verification.json`을 만듭니다.
 
 주소 끝에 `/docs`를 붙인 API 서버 문서에서 다음 요청을 시험할 수 있습니다.
 
@@ -76,4 +93,4 @@ python run_web.py --data data/full
 | `GET /api/hourly?start_date=2026-10-24&end_date=2026-11-20&dong_code=11110515&dong_code=11110530` | 한 곳 또는 두 곳의 행정동 코드로 요청한 기간의 00~23시 평균 생활인구와 유효·제외 관측 건수 |
 | 예외 응답 | 범위 밖 조건은 HTTP 400 또는 422. 맞는 동이 없으면 HTTP 200과 `{"count":0,"rows":[]}` |
 
-처음 만든 가상 데이터 CLI도 `python spot.py sample`로 실행할 수 있습니다. [요건정의서와 완료 기준](docs/requirements.md)
+처음 만든 가상 데이터 CLI도 `python spot.py sample`로 실행할 수 있습니다. [요건정의서와 완료 기준](docs/requirements.md) · [프롬프트 기록](../prompts.md)
