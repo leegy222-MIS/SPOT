@@ -248,7 +248,7 @@ def compare_summary(left, right):
         st.write(
             f"**{candidate_label(higher_score)}의 초안 점수가 더 높습니다.** {reason}"
         )
-    st.caption("초안 점수는 평균 생활인구 ÷ (시설 수 + 1)로 계산합니다.")
+    st.caption("초안 점수는 '평균 생활인구 ÷ 시설 수'로 계산합니다.")
 
 
 def show_hourly(codes, rows_by_code, filters, get_hourly):
@@ -350,7 +350,7 @@ def show_data_notes():
     st.write("9월 말 시설 현황과 그 이후의 생활인구를 행정동 코드로 결합했습니다.")
     with st.expander("초안 순위 계산"):
         st.write(
-            "평균 생활인구 ÷ (시설 수 + 1)을 큰 값부터 정렬합니다. "
+            "평균 생활인구 ÷ 시설 수을 큰 값부터 정렬합니다. "
             "동점이면 행정동 코드 순으로 표시합니다. 점수는 현장 조사 순서를 논의하는 참고이고, "
             "생활인구는 실제 매장 이용자 수와 다를 수 있습니다."
         )
