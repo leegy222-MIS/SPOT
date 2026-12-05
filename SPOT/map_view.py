@@ -39,7 +39,29 @@ def select_district(chart_key, districts):
             set_district(district)
 
 
-def show_district_map(districts, current, has_poses):
+def pin_layers(pin):
+    """선택한 행정동 위치에 점과 📍, 동 이름을 얹는 지도 레이어."""
+    data = alt.InlineData(values=[{
+        "longitude": pin["longitude"], "latitude": pin["latitude"],
+        "dong": pin["name"], "district": pin["district"],
+    }])
+    base = alt.Chart(data)
+    position = {"longitude": "longitude:Q", "latitude": "latitude:Q"}
+    tooltip = [alt.Tooltip("dong:N", title="행정동"), alt.Tooltip("district:N", title="자치구")]
+    dot = base.mark_circle(size=46, color="#b8402a", stroke="#ffffff", strokeWidth=1.5).encode(
+        **position, tooltip=tooltip,
+    )
+    marker = base.mark_text(text="📍", fontSize=24, dy=-13).encode(**position, tooltip=tooltip)
+    # 진한 배경(선택한 구)에서도 읽히도록 흰 테두리 글자를 먼저 깔고 그 위에 같은 글자를 올린다.
+    text = {"fontSize": 12, "fontWeight": 700, "dy": -34}
+    halo = base.mark_text(color="#ffffff", stroke="#ffffff", strokeWidth=4, strokeJoin="round", **text).encode(
+        **position, text="dong:N",
+    )
+    name = base.mark_text(color="#7a2517", **text).encode(**position, text="dong:N")
+    return dot + marker + halo + name
+
+
+def show_district_map(districts, current, has_poses, pin=None):
     caption = (
         "자치구를 눌러 행정동 순위를 좁혀 보세요."
         if len(districts) > 1 else f"교차 실행 샘플은 {districts[0]}만 조회할 수 있습니다."
@@ -85,12 +107,16 @@ def show_district_map(districts, current, has_poses):
                 stroke=alt.condition(hover, alt.value("#427384"), alt.value("#f7fafb")),
                 tooltip=[alt.Tooltip("district:N", title="자치구"), alt.Tooltip("access:N", title="조회")],
             ).add_params(hover)
-            labels = base.mark_text(fontSize=10, fontWeight=600, cursor="pointer").encode(
+            # 핀이 있으면 구 이름을 연하게 해서 핀의 동 이름이 겹쳐도 잘 보이게 한다.
+            labels = base.mark_text(fontSize=10, fontWeight=600, cursor="pointer", opacity=.5 if pin else 1).encode(
                 longitude="longitude:Q", latitude="latitude:Q", text="district:N",
                 color=alt.Color("text_color:N", scale=None, legend=None),
             )
+            layers = shapes + labels
+            if pin:
+                layers = layers + pin_layers(pin)
             chart = (
-                (shapes + labels).project(type="mercator").add_params(pick)
+                layers.project(type="mercator").add_params(pick)
                 .properties(height=316)
                 .configure(background="transparent", padding={"left": 8, "right": 8, "top": 12, "bottom": 12})
                 .configure_view(strokeWidth=0)
@@ -110,5 +136,6 @@ def show_map_credit():
         st.caption(
             "지도 경계: [통계청 SGIS](https://sgis.kostat.go.kr) 공공누리 제1유형 자료를 "
             "[vuski/admdongkor](https://github.com/vuski/admdongkor)에서 가공했습니다. "
-            "자치구로 병합·단순화했습니다. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)"
+            "자치구로 병합·단순화했고, 핀 위치는 같은 자료의 행정동 경계에서 구한 대표점입니다. "
+            "[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)"
         )
