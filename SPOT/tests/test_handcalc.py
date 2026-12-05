@@ -2,7 +2,9 @@
 
 실행: SPOT 폴더에서 `python -m unittest discover tests`
 """
+import shutil
 import sys
+import tempfile
 import unittest
 from decimal import Decimal
 from pathlib import Path
@@ -167,6 +169,58 @@ class DayTypes(unittest.TestCase):
         monday = self.first.replace(day=26)
         rows = self.analysis.compare(None, monday, monday, 0, 23, 0, "weekend")
         self.assertEqual(rows, [])
+
+
+class DongPoints(unittest.TestCase):
+    SAMPLE = ROOT / "data" / "sample" / "jongno"
+
+    def test_every_seoul_dong_has_a_point_inside_seoul(self):
+        analysis = Analysis(SEOUL)
+        rows = analysis.compare(None, analysis.first_day, analysis.last_day, 0, 23, 0)
+        self.assertEqual(len(rows), 427)
+        self.assertTrue(all(r["longitude"] is not None and r["latitude"] is not None for r in rows))
+        self.assertTrue(all(126.7 < r["longitude"] < 127.3 and 37.4 < r["latitude"] < 37.75 for r in rows))
+
+    def test_known_point_is_in_the_right_district_area(self):
+        analysis = Analysis(SEOUL)
+        rows = analysis.compare("용산구", analysis.first_day, analysis.last_day, 0, 23, 0)
+        hangang = next(r for r in rows if r["dong_name"] == "한강로동")
+        self.assertAlmostEqual(hangang["longitude"], 126.96755, places=4)
+        self.assertAlmostEqual(hangang["latitude"], 37.52925, places=4)
+
+    def test_jongno_sample_has_all_17_points(self):
+        analysis = Analysis(self.SAMPLE)
+        rows = analysis.compare(None, analysis.first_day, analysis.last_day, 0, 23, 0)
+        self.assertEqual(len(rows), 17)
+        self.assertTrue(all(r["longitude"] is not None for r in rows))
+
+    def _copy_sample(self, tmp, keep_points):
+        for name in ("areas.csv", "population.csv"):
+            shutil.copy(self.SAMPLE / name, tmp / name)
+        if keep_points:
+            shutil.copy(self.SAMPLE / "dong_points.csv", tmp / "dong_points.csv")
+
+    def test_missing_points_file_means_no_pins_not_an_error(self):
+        with tempfile.TemporaryDirectory() as folder:
+            tmp = Path(folder)
+            self._copy_sample(tmp, keep_points=False)
+            analysis = Analysis(tmp)
+            rows = analysis.compare(None, analysis.first_day, analysis.last_day, 0, 23, 0)
+            self.assertEqual(len(rows), 17)
+            self.assertTrue(all(r["longitude"] is None and r["latitude"] is None for r in rows))
+
+    def test_bad_coordinates_are_rejected(self):
+        for bad in ("abc", "10.0"):
+            with tempfile.TemporaryDirectory() as folder:
+                tmp = Path(folder)
+                self._copy_sample(tmp, keep_points=True)
+                lines = (tmp / "dong_points.csv").read_text(encoding="utf-8").splitlines()
+                first = lines[1].split(",")
+                first[3] = bad
+                lines[1] = ",".join(first)
+                (tmp / "dong_points.csv").write_text("\n".join(lines), encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    Analysis(tmp)
 
 
 class CountVerification(unittest.TestCase):

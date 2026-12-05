@@ -26,6 +26,24 @@ def day_matches(day, day_type):
     return True
 
 
+def read_points(path, areas):
+    """행정동별 지도 핀 좌표를 읽는다. 파일이 없으면 핀 없이 동작한다."""
+    points = {}
+    if not path.is_file():
+        return points
+    for source, row in csv_rows(path, "dong_code", "longitude", "latitude"):
+        code = dong_code(row["dong_code"], source)
+        try:
+            longitude, latitude = float(row["longitude"]), float(row["latitude"])
+        except ValueError as error:
+            raise ValueError(f"{source} 좌표가 숫자가 아닙니다.") from error
+        if not (124 <= longitude <= 132 and 33 <= latitude <= 39):
+            raise ValueError(f"{source} 대한민국 범위를 벗어난 좌표입니다.")
+        if code in areas:
+            points[code] = (longitude, latitude)
+    return points
+
+
 def zero_facility_candidates(rows, limit=10):
     """경쟁시설이 0곳인 동을 평균 생활인구가 많은 순으로 돌려준다.
 
@@ -58,6 +76,7 @@ class Analysis:
                 raise ValueError(f"{source} 행정동 입력값 오류")
             self.areas[code] = Area(row["dong_name"], row["district"], count)
         self.districts = sorted({area.district for area in self.areas.values()})
+        self.points = read_points(folder / "dong_points.csv", self.areas)
 
         self.observations = defaultdict(dict)
         for source, row in csv_rows(folder / "population.csv", "date", "hour", "dong_code", "population"):
@@ -119,6 +138,8 @@ class Analysis:
                 "dong_code": code,
                 "dong_name": area.name,
                 "district": area.district,
+                "longitude": self.points.get(code, (None, None))[0],
+                "latitude": self.points.get(code, (None, None))[1],
                 "mean_population": None if average is None else float(round(average, 2)),
                 "facility_count": area.facilities,
                 "score": None if score is None else float(round(score, 2)),
