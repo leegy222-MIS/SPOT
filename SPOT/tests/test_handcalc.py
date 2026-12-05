@@ -113,6 +113,62 @@ class ZeroFacilityCandidates(unittest.TestCase):
         self.assertEqual(found[0]["dong_name"], "숭인2동")
 
 
+class DayTypes(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.analysis = Analysis(SEOUL)
+        cls.first, cls.last = cls.analysis.first_day, cls.analysis.last_day
+
+    def one(self, day_type, hour=18, code=ICHWA):
+        rows = self.analysis.compare(None, self.first, self.last, hour, hour, 0, day_type)
+        return rows, next(r for r in rows if r["dong_code"] == code)
+
+    def test_default_is_all_days(self):
+        explicit = self.analysis.compare(None, self.first, self.last, 18, 18, 0, "all")
+        default = self.analysis.compare(None, self.first, self.last, 18, 18, 0)
+        self.assertEqual(explicit, default)
+
+    def test_28_days_split_into_20_weekdays_and_8_weekend_days(self):
+        _, all_days = self.one("all")
+        _, weekday = self.one("weekday")
+        _, weekend = self.one("weekend")
+        self.assertEqual(all_days["valid_observations"], 28)
+        self.assertEqual(weekday["valid_observations"], 20)
+        self.assertEqual(weekend["valid_observations"], 8)
+
+    def test_weekday_and_weekend_means_recombine_to_the_overall_mean(self):
+        for hour in (3, 12, 18):
+            _, all_days = self.one("all", hour)
+            _, weekday = self.one("weekday", hour)
+            _, weekend = self.one("weekend", hour)
+            combined = (weekday["mean_population"] * 20 + weekend["mean_population"] * 8) / 28
+            # 표시값이 소수 둘째 자리 반올림이라 0.01명 이내 차이는 허용한다.
+            self.assertAlmostEqual(combined, all_days["mean_population"], delta=0.02)
+
+    def test_ichwa_ranks_differ_by_day_type(self):
+        full_day = {t: self.analysis.compare(None, self.first, self.last, 0, 23, 0, t) for t in ("weekday", "weekend")}
+        rank = {t: next(r for r in rows if r["dong_code"] == ICHWA)["rank"] for t, rows in full_day.items()}
+        self.assertEqual(rank, {"weekday": 17, "weekend": 49})
+
+    def test_hourly_and_ranks_accept_day_type(self):
+        rows = self.analysis.hourly([ICHWA], self.first, self.last, "weekend")
+        self.assertTrue(all(r["valid_observations"] <= 8 for r in rows))
+        ranks = self.analysis.hourly_ranks([ICHWA], "", self.first, self.last, "weekend")
+        self.assertEqual(len(ranks), 24)
+
+    def test_invalid_day_type_is_rejected(self):
+        with self.assertRaises(ValueError):
+            self.analysis.compare(None, self.first, self.last, 0, 23, 0, "holiday")
+        with self.assertRaises(ValueError):
+            self.analysis.hourly([ICHWA], self.first, self.last, "holiday")
+
+    def test_period_without_that_day_type_returns_no_rows(self):
+        # 2026-10-26은 월요일이라 주말이 없다.
+        monday = self.first.replace(day=26)
+        rows = self.analysis.compare(None, monday, monday, 0, 23, 0, "weekend")
+        self.assertEqual(rows, [])
+
+
 class CountVerification(unittest.TestCase):
     def test_counts_match_verification_table(self):
         analysis = Analysis(SEOUL)

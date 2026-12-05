@@ -14,7 +14,7 @@ import pandas as pd
 import streamlit as st
 from dotenv import load_dotenv
 
-from analysis import zero_facility_candidates
+from analysis import DAY_TYPES, zero_facility_candidates
 from map_view import DISTRICT_WIDGET_KEY, reset_map_selection, show_district_map, show_map_credit
 
 load_dotenv()
@@ -39,6 +39,13 @@ DATA_NOTE = (
     "평균에서 제외합니다. 시설 0곳은 배포본에서 정제 후 해당 동에 집계된 시설이 0곳이라는 뜻입니다."
 )
 FACILITY_DATE_TEXT = "2026년 9월 30일"
+HOUR_PRESETS = {
+    "직접 선택": None,
+    "심야 00~05시": (0, 5),
+    "오전 06~11시": (6, 11),
+    "오후 12~17시": (12, 17),
+    "저녁 18~23시": (18, 23),
+}
 RESULT_COLUMNS = {
     "rank": "순위",
     "dong_name": "행정동",
@@ -117,9 +124,10 @@ def add_candidate(code):
 def show_scope(filters, is_sample):
     region = filters["district"] or "서울 전체"
     scope = f"{region} 샘플" if is_sample else region
+    day_label = DAY_TYPES[filters.get("day_type", "all")]
     st.caption(
         f"{scope} | {filters['start_date']} ~ {filters['end_date']} | "
-        f"{filters['start_hour']:02d}~{filters['end_hour']:02d}시"
+        f"{filters['start_hour']:02d}~{filters['end_hour']:02d}시 | {day_label}"
     )
 
 
@@ -309,7 +317,7 @@ def show_calculation(left, right):
 def show_hourly(codes, rows_by_code, filters, get_hourly):
     st.markdown("### 시간대별 생활인구")
     st.caption(
-        f"{filters['start_date']} ~ {filters['end_date']}의 00~23시를 시간대별로 비교합니다. "
+        f"{filters['start_date']} ~ {filters['end_date']}({DAY_TYPES[filters['day_type']]})의 00~23시를 시간대별로 비교합니다. "
         "시각 필터는 순위와 초안 점수에 적용됩니다."
     )
     try:
@@ -372,7 +380,8 @@ def show_hourly_ranks(codes, rows_by_code, filters, get_ranks):
     st.markdown("### 시간대별 순위 변화")
     scope = filters["district"] or "서울 전체"
     st.caption(
-        f"{scope}에서 시설이 1곳 이상인 동끼리 00~23시 각 시각의 초안 점수로 순위를 매겼습니다. "
+        f"{scope}에서 시설이 1곳 이상인 동끼리 00~23시 각 시각의 초안 점수로 순위를 매겼습니다"
+        f"({DAY_TYPES[filters['day_type']]}). "
         "위쪽일수록 순위가 높고, 시설 0곳인 동은 순위가 없습니다."
     )
     try:
@@ -540,6 +549,7 @@ def render_app(get_options, get_rows, get_hourly, get_ranks):
         "start_hour": 0,
         "end_hour": 23,
         "min_population": 0,
+        "day_type": "all",
     }
     if st.session_state.get("spot_defaults") != default:
         st.session_state.spot_defaults = default
@@ -572,6 +582,17 @@ def render_app(get_options, get_rows, get_hourly, get_ranks):
                     step=500, help="단위는 명입니다. 0이면 최소 인구 제한 없이 조회합니다.",
                 )
                 apply = action.form_submit_button("조건 적용", width="stretch", type="primary")
+                day_column, preset_column, _ = st.columns((1.05, 1.5, 3.4))
+                day_labels = list(DAY_TYPES.values())
+                day_choice = day_column.selectbox(
+                    "요일", day_labels, index=list(DAY_TYPES).index(seed.get("day_type", "all")),
+                    help="평일은 월~금, 주말은 토·일입니다. 공휴일은 따로 구분하지 않습니다. "
+                         "조회 기간에는 평일 20일, 주말 8일이 있습니다.",
+                )
+                preset = preset_column.selectbox(
+                    "시간대 묶음", list(HOUR_PRESETS),
+                    help="'직접 선택'이 아니면 위의 관측 시각 대신 이 시간대로 조회합니다.",
+                )
             if apply:
                 if start is None or end is None:
                     st.warning("시작일과 종료일을 모두 선택해 주세요.")
@@ -581,13 +602,15 @@ def render_app(get_options, get_rows, get_hourly, get_ranks):
                     selected_district = "" if district == "서울 전체" else district
                     if selected_district != applied["district"]:
                         reset_map_selection()
+                    start_hour, end_hour = HOUR_PRESETS[preset] or hours
                     st.session_state.spot_filters = {
                         "district": selected_district,
                         "start_date": start.isoformat(),
                         "end_date": end.isoformat(),
-                        "start_hour": hours[0],
-                        "end_hour": hours[1],
+                        "start_hour": start_hour,
+                        "end_hour": end_hour,
                         "min_population": min_population,
+                        "day_type": next(key for key, label in DAY_TYPES.items() if label == day_choice),
                     }
 
     else:
@@ -627,11 +650,13 @@ if __name__ == "__main__":
             "dong_code": codes,
             "start_date": filters["start_date"],
             "end_date": filters["end_date"],
+            "day_type": filters["day_type"],
         })["rows"],
         lambda codes, filters: request_api("/api/hourly_ranks", {
             "dong_code": codes,
             "district": filters["district"],
             "start_date": filters["start_date"],
             "end_date": filters["end_date"],
+            "day_type": filters["day_type"],
         })["rows"],
     )

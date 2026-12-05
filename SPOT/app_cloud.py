@@ -35,12 +35,14 @@ def get_rows(filters):
         filters["start_hour"],
         filters["end_hour"],
         filters["min_population"],
+        filters["day_type"],
     )
 
 
 def get_hourly(codes, filters):
     return load_seoul().hourly(
         codes, date.fromisoformat(filters["start_date"]), date.fromisoformat(filters["end_date"]),
+        filters["day_type"],
     )
 
 
@@ -48,6 +50,7 @@ def get_ranks(codes, filters):
     return load_seoul().hourly_ranks(
         codes, filters["district"],
         date.fromisoformat(filters["start_date"]), date.fromisoformat(filters["end_date"]),
+        filters["day_type"],
     )
 
 
