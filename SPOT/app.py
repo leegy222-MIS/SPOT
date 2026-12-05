@@ -27,18 +27,24 @@ PAGE_HEADER = """
   <div>
     {wordmark}
     <h1>서울 스터디카페 입지 리포트</h1>
-    <p>자치구를 골라 10~29세 생활인구와 경쟁시설을 살펴보고, 먼저 조사할 동을 정하세요.</p>
+    <p>자치구를 골라 10~29세 생활인구와 스터디카페·독서실을 살펴보고, 먼저 조사할 동을 정하세요.</p>
   </div>
   {logo}
 </header>
 """
 CANDIDATE_COLORS = ["#a54b34", "#4657a4"]
-DATA_NOTE_TITLE = "별표(*)와 시설 0곳"
+DATA_NOTE_TITLE = "별표(*)와 스터디카페·독서실 0곳"
 DATA_NOTE = (
     "10~29세 성별·연령별 항목 중 하나라도 비식별값(*)이면 그 동·일자·시각 관측행을 "
-    "평균에서 제외합니다. 시설 0곳은 배포본에서 정제 후 해당 동에 집계된 시설이 0곳이라는 뜻입니다."
+    "평균에서 제외합니다. 스터디카페·독서실 0곳은 배포본에서 정제 후 해당 동에 집계된 업소가 0곳이라는 뜻입니다."
 )
 FACILITY_DATE_TEXT = "2026년 9월 30일"
+SCORE_NAME = "스카 수요점수"
+SCORE_FORMULA = "스카 수요점수(생활인구 ÷ 시설 수)"
+SCORE_HELP = (
+    "스카 = 스터디카페·독서실, 시설 수 = 그 동의 스터디카페·독서실(곳). "
+    "생활인구는 실제 이용자 수가 아닌 추정치입니다."
+)
 HOUR_PRESETS = {
     "직접 선택": None,
     "심야 00~05시": (0, 5),
@@ -50,9 +56,9 @@ RESULT_COLUMNS = {
     "rank": "순위",
     "dong_name": "행정동",
     "district": "자치구",
-    "mean_population": "평균 생활인구",
-    "facility_count": "시설 수",
-    "score": "초안 점수",
+    "mean_population": "평균 생활인구(명)",
+    "facility_count": "스터디카페·독서실(곳)",
+    "score": SCORE_FORMULA,
 }
 
 
@@ -134,7 +140,7 @@ def show_scope(filters, is_sample):
 def basis_note(filters):
     """시설과 생활인구의 기준 시점이 다르다는 사실을 조회 조건에 맞춰 한 줄로 알려 준다."""
     return (
-        f"경쟁시설은 {FACILITY_DATE_TEXT} 기준, 생활인구는 {filters['start_date']} ~ "
+        f"스터디카페·독서실은 {FACILITY_DATE_TEXT} 기준, 생활인구는 {filters['start_date']} ~ "
         f"{filters['end_date']} 관측이라 두 자료의 시점이 다릅니다."
     )
 
@@ -142,8 +148,8 @@ def basis_note(filters):
 def show_counts(rows):
     counts = (
         ("조회 행정동", f"{len(rows):,}개"),
-        ("경쟁시설", f"{sum(row['facility_count'] for row in rows):,}곳"),
-        ("시설 0곳인 동", f"{sum(row['facility_count'] == 0 for row in rows):,}개"),
+        ("스터디카페·독서실", f"{sum(row['facility_count'] for row in rows):,}곳"),
+        ("스터디카페·독서실 0곳인 동", f"{sum(row['facility_count'] == 0 for row in rows):,}개"),
     )
     items = "".join(f"<div><dt>{label}</dt><dd>{value}</dd></div>" for label, value in counts)
     st.html(f'<dl class="spot-counts">{items}</dl>')
@@ -154,7 +160,7 @@ def show_zero_facility(rows):
     total = sum(row["facility_count"] == 0 for row in rows)
     if not candidates:
         return
-    with st.expander(f"경쟁시설 0곳인 동, 인구 순 (전체 {total:,}개 중 상위 {len(candidates):,}개)"):
+    with st.expander(f"스터디카페·독서실이 없는 동, 인구 순 (전체 {total:,}개 중 상위 {len(candidates):,}개)"):
         st.dataframe(
             pd.DataFrame(candidates)[["dong_name", "district", "mean_population"]],
             hide_index=True, width="stretch",
@@ -165,8 +171,9 @@ def show_zero_facility(rows):
             },
         )
         st.caption(
-            "시설이 0곳이라 점수와 순위는 계산하지 않습니다. 인구가 많은데 경쟁시설이 없다면 기회일 수 있지만, "
-            "학습시설 수요가 없는 지역이거나 9월 말 이후 변화가 있을 수도 있어 현장 확인이 필요합니다. "
+            "스터디카페·독서실이 0곳이라 스카 수요점수와 순위는 계산하지 않습니다. "
+            "인구가 많은데 스터디카페·독서실이 없다면 기회일 수 있지만, 학습 수요가 없는 지역이거나 "
+            "9월 말 이후 변화가 있을 수도 있어 현장 확인이 필요합니다. "
             "비교 후보 검색에서 이 동을 골라 다른 동과 나란히 볼 수 있습니다."
         )
 
@@ -187,7 +194,8 @@ def show_rankings(rows, filters, rows_by_code, selected, compare_page, has_poses
     columns = ["rank", "dong_name", "mean_population", "facility_count", "score"]
     if not filters["district"]:
         columns.append("district")
-    st.caption("행을 골라 후보에 담으세요. 평균 생활인구는 명, 시설 수는 곳 단위입니다.")
+    st.caption(f"행을 골라 후보에 담으세요. {SCORE_FORMULA}")
+    st.caption("스카 = 스터디카페·독서실, 시설 수 = 표의 '스터디카페·독서실(곳)' 값입니다.")
     table_key = "rankings_" + "_".join(str(value) for value in filters.values())
     event = st.dataframe(
         frame[columns],
@@ -198,11 +206,14 @@ def show_rankings(rows, filters, rows_by_code, selected, compare_page, has_poses
         on_select="rerun",
         selection_mode="single-row",
         column_config={
-            "rank": st.column_config.NumberColumn("순위", width=32, format="%d"),
+            "rank": st.column_config.NumberColumn("순위", width=44, format="%d"),
             "dong_name": st.column_config.TextColumn("행정동", width=88),
-            "mean_population": st.column_config.NumberColumn("인구(명)", width=74, format="%.2f"),
-            "facility_count": st.column_config.NumberColumn("시설", width=47, format="%d"),
-            "score": st.column_config.NumberColumn("초안 점수", width=66, format="%.2f"),
+            "mean_population": st.column_config.NumberColumn("평균 생활인구(명)", width=132, format="%.2f",
+                                                    help="선택한 기간·시각의 평균 10~29세 생활인구"),
+            "facility_count": st.column_config.NumberColumn("스터디카페·독서실(곳)", width=158, format="%d",
+                                                       help="그 동에 있는 스터디카페·독서실 수 (2026년 9월 30일 기준)"),
+            "score": st.column_config.NumberColumn(SCORE_NAME, width=110, format="%.2f",
+                                                 help=f"{SCORE_FORMULA}. 클수록 시설 1곳이 맡을 인구가 많습니다. {SCORE_HELP}"),
             "district": st.column_config.TextColumn("자치구", width=75),
         },
     )
@@ -242,9 +253,9 @@ def show_rankings(rows, filters, rows_by_code, selected, compare_page, has_poses
 
     with st.expander(DATA_NOTE_TITLE):
         if has_status_poses:
-            show_mascot_message("tip", "같은 날짜와 시각에 조회된 생활인구와 경쟁시설 수를 함께 살펴보세요.")
+            show_mascot_message("tip", "같은 날짜와 시각에 조회된 생활인구와 스터디카페·독서실 수를 함께 살펴보세요.")
         st.write(DATA_NOTE)
-        st.caption("초안 점수는 '평균 생활인구 ÷ 시설 수'로 계산합니다.")
+        st.caption(f"{SCORE_FORMULA}. 스카 = 스터디카페·독서실")
     st.download_button(
         "현재 결과 CSV 내려받기", csv_data, file_name="spot-results.csv",
         mime="text/csv", on_click="ignore",
@@ -270,46 +281,46 @@ def compare_summary(left, right):
         people_text = "두 동의 표시된 평균 생활인구가 같습니다."
     if facility_gap:
         more_facilities = left if facility_gap > 0 else right
-        facility_text = f"{candidate_label(more_facilities)}에 집계된 시설이 {abs(facility_gap):,}곳 더 많습니다."
+        facility_text = f"{candidate_label(more_facilities)}에 집계된 스터디카페·독서실이 {abs(facility_gap):,}곳 더 많습니다."
     else:
-        facility_text = "두 동의 집계 시설 수가 같습니다."
+        facility_text = "두 동의 스터디카페·독서실 수가 같습니다."
     st.write(f"{people_text} {facility_text}")
     if left["score"] == right["score"]:
-        st.write("표시된 초안 점수는 같습니다. 순위는 반올림 전 점수와 행정동 코드를 기준으로 정합니다.")
+        st.write("표시된 스카 수요점수는 같습니다. 순위는 반올림 전 값과 행정동 코드를 기준으로 정합니다.")
     else:
         higher_score = left if left["score"] > right["score"] else right
         lower_score = right if higher_score is left else left
         winner_divisor = higher_score["facility_count"]
         other_divisor = lower_score["facility_count"]
         if winner_divisor < other_divisor:
-            reason = f"시설 수가 더 적어 점수를 계산할 때 나누는 값이 {winner_divisor:,} 대 {other_divisor:,}입니다."
+            reason = f"스터디카페·독서실 수가 더 적어 나누는 값이 {winner_divisor:,} 대 {other_divisor:,}입니다."
         elif winner_divisor == other_divisor:
-            reason = "두 동의 시설 수가 같아 평균 생활인구 차이가 점수에 반영됩니다."
+            reason = "두 동의 스터디카페·독서실 수가 같아 평균 생활인구 차이가 그대로 반영됩니다."
         else:
-            reason = "시설 수에 따른 나눗셈을 적용한 뒤에도 더 큰 생활인구가 점수 차이로 이어집니다."
+            reason = "스터디카페·독서실 수로 나눈 뒤에도 평균 생활인구가 더 커서 앞섭니다."
         st.write(
-            f"**{candidate_label(higher_score)}의 초안 점수가 더 높습니다.** {reason}"
+            f"**{candidate_label(higher_score)}의 스카 수요점수가 더 높습니다.** {reason}"
         )
-    st.caption("초안 점수는 '평균 생활인구 ÷ 시설 수'로 계산합니다.")
+    st.caption(f"{SCORE_FORMULA}. 스카 = 스터디카페·독서실")
 
 
 def calculation_text(row):
-    """초안 점수를 손으로 다시 계산할 수 있도록 식을 문장으로 만든다."""
+    """스카 수요점수를 손으로 다시 계산할 수 있도록 식을 문장으로 만든다."""
     if row["mean_population"] is None:
-        return "숫자로 확인된 생활인구가 없어 점수를 계산하지 않습니다."
+        return "숫자로 확인된 생활인구가 없어 스카 수요점수를 계산하지 않습니다."
     if row["facility_count"] == 0:
-        return (f"평균 생활인구 {row['mean_population']:,.2f}명, 시설 0곳이라 "
-                "나눌 수 없어 점수와 순위를 계산하지 않습니다.")
+        return (f"평균 생활인구 {row['mean_population']:,.2f}명, 스터디카페·독서실이 "
+                "0곳이라 나눌 수 없어 스카 수요점수와 순위를 계산하지 않습니다.")
     return (f"{row['mean_population']:,.2f}명 ÷ {row['facility_count']:,}곳 = "
             f"**{row['score']:,.2f}** (현재 순위 {row['rank']}위)")
 
 
 def show_calculation(left, right):
-    with st.expander("점수 계산 과정 (손계산으로 확인하기)"):
+    with st.expander("계산 과정 (손계산으로 확인하기)"):
         for mark, row in zip("AB", (left, right)):
             st.markdown(f"**{mark} {candidate_label(row)}**: {calculation_text(row)}")
         st.caption(
-            "초안 점수 = 선택한 날짜·시각의 평균 10~29세 생활인구 ÷ 경쟁시설 수. "
+            "스카 수요점수 = 선택한 날짜·시각의 평균 10~29세 생활인구 ÷ 시설 수(스카 = 스터디카페·독서실). "
             "표시값은 소수 둘째 자리 반올림이며 순위는 반올림 전 값으로 정합니다."
         )
 
@@ -318,7 +329,7 @@ def show_hourly(codes, rows_by_code, filters, get_hourly):
     st.markdown("### 시간대별 생활인구")
     st.caption(
         f"{filters['start_date']} ~ {filters['end_date']}({DAY_TYPES[filters['day_type']]})의 00~23시를 시간대별로 비교합니다. "
-        "시각 필터는 순위와 초안 점수에 적용됩니다."
+        "시각 필터는 순위와 스카 수요점수에 적용됩니다."
     )
     try:
         hourly_rows = get_hourly(codes, filters)
@@ -380,9 +391,9 @@ def show_hourly_ranks(codes, rows_by_code, filters, get_ranks):
     st.markdown("### 시간대별 순위 변화")
     scope = filters["district"] or "서울 전체"
     st.caption(
-        f"{scope}에서 시설이 1곳 이상인 동끼리 00~23시 각 시각의 초안 점수로 순위를 매겼습니다"
+        f"{scope}에서 스터디카페·독서실이 1곳 이상인 동끼리 00~23시 각 시각의 스카 수요점수로 순위를 매겼습니다"
         f"({DAY_TYPES[filters['day_type']]}). "
-        "위쪽일수록 순위가 높고, 시설 0곳인 동은 순위가 없습니다."
+        "위쪽일수록 순위가 높고, 스터디카페·독서실이 없는 동은 순위가 없습니다."
     )
     try:
         rank_rows = get_ranks(codes, filters)
@@ -392,7 +403,7 @@ def show_hourly_ranks(codes, rows_by_code, filters, get_ranks):
     labels = {code: candidate_label(rows_by_code[code]) for code in codes}
     frame = pd.DataFrame(rank_rows)
     if frame["rank"].isna().all():
-        st.info("선택한 동은 순위가 없습니다. 시설 0곳이거나 숫자로 확인된 생활인구가 없습니다.")
+        st.info("선택한 동은 순위가 없습니다. 스터디카페·독서실이 0곳이거나 숫자로 확인된 생활인구가 없습니다.")
         return
     frame["candidate"] = frame["dong_code"].map(labels)
     total = int(frame["ranked_total"].max())
@@ -410,7 +421,7 @@ def show_hourly_ranks(codes, rows_by_code, filters, get_ranks):
             alt.Tooltip("hour:Q", title="시각", format="02d"),
             alt.Tooltip("rank:Q", title="순위", format="d"),
             alt.Tooltip("mean_population:Q", title="평균 생활인구", format=",.2f"),
-            alt.Tooltip("score:Q", title="초안 점수", format=",.2f"),
+            alt.Tooltip("score:Q", title=SCORE_NAME, format=",.2f"),
         ],
     ).properties(height=285).configure_axis(gridColor="#dce0d5", labelColor="#4d6058", titleColor="#172d28")
     if len(labels) == 2:
@@ -446,8 +457,8 @@ def compare_candidates(rows_by_code, selected, filters, is_sample, get_hourly, g
     values = (
         ("현재 순위", *(f"{row['rank']}위" if row["rank"] is not None else "—" for row in (left, right))),
         ("평균 생활인구", *(format_metric(row["mean_population"], "명") for row in (left, right))),
-        ("경쟁시설", *(f"{row['facility_count']:,}곳" for row in (left, right))),
-        ("초안 점수", *(format_metric(row["score"]) for row in (left, right))),
+        ("스터디카페·독서실", *(f"{row['facility_count']:,}곳" for row in (left, right))),
+        (SCORE_FORMULA, *(format_metric(row["score"]) for row in (left, right))),
         ("유효 관측", *(f"{row['valid_observations']:,}행" for row in (left, right))),
         ("비식별 제외", *(f"{row['suppressed_observations']:,}행" for row in (left, right))),
     )
@@ -485,11 +496,11 @@ def show_data_notes():
         st.write("2026년 9월 30일 기준 · 서울 상가 배포 CSV")
         st.caption("출처: 소상공인시장진흥공단 상가(상권)정보")
         st.markdown("[공공데이터포털 자료 보기](https://www.data.go.kr/data/15083033/fileData.do)")
-    st.write("9월 말 시설 현황과 그 이후의 생활인구를 행정동 코드로 결합했습니다.")
-    with st.expander("초안 순위 계산"):
+    st.write("9월 말 스터디카페·독서실 현황과 그 이후의 생활인구를 행정동 코드로 결합했습니다.")
+    with st.expander("순위 계산 방법"):
         st.write(
-            "평균 생활인구 ÷ 시설 수을 큰 값부터 정렬합니다. "
-            "동점이면 행정동 코드 순으로 표시합니다. 점수는 현장 조사 순서를 논의하는 참고이고, "
+            f"{SCORE_FORMULA}를 큰 값부터 정렬합니다. "
+            "동점이면 행정동 코드 순으로 표시합니다. 이 값은 현장 조사 순서를 논의하는 참고이고, "
             "생활인구는 실제 매장 이용자 수와 다를 수 있습니다."
         )
 
@@ -498,13 +509,13 @@ def render_app(get_options, get_rows, get_hourly, get_ranks):
     st.set_page_config(page_title="S.P.O.T. | 서울 스터디카페 입지 비교", layout="wide")
     def explore():
         with st.container(key="spot_workspace"):
-            map_column, ranking_column = st.columns((.94, 1.06), gap="large")
+            map_column, ranking_column = st.columns((.8, 1.2), gap="large")
             with map_column:
                 show_district_map(districts, filters["district"], has_poses)
                 if has_poses:
                     st.html(
                         '<div class="spot-welcome"><span class="spot-pose spot-pose--welcome" aria-hidden="true"></span>'
-                        '<p>순위표에서 동을 두 곳 담으면 생활인구와 경쟁시설을 한 화면에서 비교할 수 있어요.</p></div>'
+                        '<p>순위표에서 동을 두 곳 담으면 생활인구와 스터디카페·독서실을 한 화면에서 비교할 수 있어요.</p></div>'
                     )
             with ranking_column:
                 st.html('<h2 class="spot-section-title">행정동 순위</h2>')
