@@ -51,6 +51,38 @@ class HandCalculation(unittest.TestCase):
         self.assertTrue(all(r["facility_count"] == 0 for r in unranked))
 
 
+class HourlyRanks(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.analysis = Analysis(SEOUL)
+        cls.first, cls.last = cls.analysis.first_day, cls.analysis.last_day
+
+    def test_ichwa_hourly_ranks_match_single_hour_queries(self):
+        rows = self.analysis.hourly_ranks([ICHWA], "", self.first, self.last)
+        by_hour = {row["hour"]: row for row in rows}
+        self.assertEqual(len(by_hour), 24)
+        self.assertEqual(by_hour[12]["rank"], 15)
+        self.assertEqual(by_hour[18]["rank"], 9)
+        self.assertEqual(by_hour[18]["ranked_total"], 392)
+        self.assertEqual(by_hour[18]["score"], 5375.84)
+
+    def test_two_codes_and_district_scope(self):
+        rows = self.analysis.hourly_ranks([ICHWA, "11110530"], "종로구", self.first, self.last)
+        self.assertEqual(len(rows), 48)
+        self.assertTrue(all(row["ranked_total"] <= 17 for row in rows))
+
+    def test_area_without_facility_has_no_rank(self):
+        zero = next(c for c, a in self.analysis.areas.items() if a.facilities == 0)
+        rows = self.analysis.hourly_ranks([zero], "", self.first, self.last)
+        self.assertTrue(all(row["rank"] is None for row in rows))
+
+    def test_invalid_codes_are_rejected(self):
+        with self.assertRaises(ValueError):
+            self.analysis.hourly_ranks(["99999999"], "", self.first, self.last)
+        with self.assertRaises(ValueError):
+            self.analysis.hourly_ranks([ICHWA, ICHWA], "", self.first, self.last)
+
+
 class CountVerification(unittest.TestCase):
     def test_counts_match_verification_table(self):
         analysis = Analysis(SEOUL)

@@ -99,6 +99,33 @@ class Analysis:
             for rank, (score, code, average, area, population) in enumerate(scores, 1)
         ]
 
+    def hourly_ranks(self, codes, district, start, end):
+        """선택한 동의 순위를 00~23시 각 시각에 대해 계산한다.
+
+        시각 하나(start_hour=end_hour)로 compare()를 호출한 결과와 같은 순위를 돌려준다.
+        순위는 현재 조회 범위(district)에서 시설이 1곳 이상인 동끼리 매긴다.
+        """
+        if not 1 <= len(codes) <= 2 or len(set(codes)) != len(codes):
+            raise ValueError("서로 다른 행정동을 한 곳 또는 두 곳 선택해 주세요.")
+        if any(code not in self.areas for code in codes):
+            raise ValueError("분석 데이터에 있는 행정동 코드를 선택해 주세요.")
+        rows = []
+        for hour in range(24):
+            ranked = self.compare(district, start, end, hour, hour, 0)
+            total = sum(1 for row in ranked if row["rank"] is not None)
+            by_code = {row["dong_code"]: row for row in ranked}
+            for code in codes:
+                row = by_code.get(code)
+                rows.append({
+                    "dong_code": code,
+                    "hour": hour,
+                    "rank": None if row is None else row["rank"],
+                    "ranked_total": total,
+                    "mean_population": None if row is None else row["mean_population"],
+                    "score": None if row is None else row["score"],
+                })
+        return rows
+
     def hourly(self, codes, start, end):
         self.validate_period(start, end)
         if not 1 <= len(codes) <= 2 or len(set(codes)) != len(codes):
