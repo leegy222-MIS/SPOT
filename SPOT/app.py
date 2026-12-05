@@ -285,16 +285,86 @@ def show_hourly(codes, rows_by_code, filters, get_hourly):
             alt.Tooltip("suppressed_observations:Q", title="비식별 제외일"),
         ],
     ).properties(height=285).configure_axis(gridColor="#dce0d5", labelColor="#4d6058", titleColor="#172d28")
+    show_series_legend(labels)
+    st.altair_chart(chart, width="stretch", theme=None)
+
+
+def show_series_legend(labels):
     first, second = labels.values()
     st.html(
         '<div class="spot-series" aria-label="그래프 범례">'
         f'<span class="spot-series-item spot-candidate-a"><b>A</b> {escape(first)}</span>'
         f'<span class="spot-series-item spot-candidate-b"><b>B</b> {escape(second)}</span></div>'
     )
+
+
+def rank_extremes(frame):
+    """가장 높은 순위와 가장 낮은 순위, 그 순위를 기록한 시각 목록을 돌려준다."""
+    ranked = frame.dropna(subset=["rank"])
+    if ranked.empty:
+        return None
+    best, worst = int(ranked["rank"].min()), int(ranked["rank"].max())
+    hours = lambda value: sorted(int(hour) for hour in ranked.loc[ranked["rank"] == value, "hour"])
+    return (best, hours(best)), (worst, hours(worst))
+
+
+def hours_text(hours):
+    shown = "·".join(f"{hour:02d}" for hour in hours[:4])
+    return f"{shown}시" + (" 등" if len(hours) > 4 else "")
+
+
+def show_hourly_ranks(codes, rows_by_code, filters, get_ranks):
+    st.markdown("### 시간대별 순위 변화")
+    scope = filters["district"] or "서울 전체"
+    st.caption(
+        f"{scope}에서 시설이 1곳 이상인 동끼리 00~23시 각 시각의 초안 점수로 순위를 매겼습니다. "
+        "위쪽일수록 순위가 높고, 시설 0곳인 동은 순위가 없습니다."
+    )
+    try:
+        rank_rows = get_ranks(codes, filters)
+    except ValueError as error:
+        st.warning(str(error))
+        return
+    labels = {code: candidate_label(rows_by_code[code]) for code in codes}
+    frame = pd.DataFrame(rank_rows)
+    if frame["rank"].isna().all():
+        st.info("선택한 동은 순위가 없습니다. 시설 0곳이거나 숫자로 확인된 생활인구가 없습니다.")
+        return
+    frame["candidate"] = frame["dong_code"].map(labels)
+    total = int(frame["ranked_total"].max())
+    chart = alt.Chart(frame).mark_line(point=True, strokeWidth=2.5).encode(
+        x=alt.X("hour:Q", title="시각", scale=alt.Scale(domain=[0, 23]),
+                axis=alt.Axis(values=[0, 6, 12, 18, 23], labelExpr="datum.value + '시'")),
+        y=alt.Y("rank:Q", title=f"순위 (전체 {total:,}개 동)",
+                scale=alt.Scale(reverse=True, zero=False, nice=True), axis=alt.Axis(format="d")),
+        color=alt.Color("candidate:N", legend=None,
+                        scale=alt.Scale(domain=list(labels.values()), range=CANDIDATE_COLORS)),
+        strokeDash=alt.StrokeDash("candidate:N", legend=None,
+                                  scale=alt.Scale(domain=list(labels.values()), range=[[1, 0], [5, 3]])),
+        tooltip=[
+            alt.Tooltip("candidate:N", title="행정동"),
+            alt.Tooltip("hour:Q", title="시각", format="02d"),
+            alt.Tooltip("rank:Q", title="순위", format="d"),
+            alt.Tooltip("mean_population:Q", title="평균 생활인구", format=",.2f"),
+            alt.Tooltip("score:Q", title="초안 점수", format=",.2f"),
+        ],
+    ).properties(height=285).configure_axis(gridColor="#dce0d5", labelColor="#4d6058", titleColor="#172d28")
+    if len(labels) == 2:
+        show_series_legend(labels)
     st.altair_chart(chart, width="stretch", theme=None)
+    for mark, code in zip("AB", codes):
+        extremes = rank_extremes(frame[frame["dong_code"] == code])
+        if extremes is None:
+            st.write(f"**{mark} {labels[code]}**: 순위가 없습니다.")
+            continue
+        (best, best_hours), (worst, worst_hours) = extremes
+        st.write(
+            f"**{mark} {labels[code]}**: {hours_text(best_hours)}에 {best}위로 가장 높고, "
+            f"{hours_text(worst_hours)}에 {worst}위로 가장 낮습니다."
+        )
 
 
-def compare_candidates(rows_by_code, selected, filters, is_sample, get_hourly, explore_page, has_poses):
+def compare_candidates(rows_by_code, selected, filters, is_sample, get_hourly, get_ranks, explore_page, has_poses):
     if st.button("지도·순위로 돌아가기"):
         st.switch_page(explore_page)
     analysis_pose = '<span class="spot-pose spot-pose--analysis" aria-hidden="true"></span>' if has_poses else ""
@@ -331,6 +401,8 @@ def compare_candidates(rows_by_code, selected, filters, is_sample, get_hourly, e
     )
     with st.container(key="spot_hourly"):
         show_hourly(selected, rows_by_code, filters, get_hourly)
+    with st.container(key="spot_hourly_ranks"):
+        show_hourly_ranks(selected, rows_by_code, filters, get_ranks)
     with st.expander(DATA_NOTE_TITLE):
         st.write(DATA_NOTE)
 
@@ -356,7 +428,7 @@ def show_data_notes():
         )
 
 
-def render_app(get_options, get_rows, get_hourly):
+def render_app(get_options, get_rows, get_hourly, get_ranks):
     st.set_page_config(page_title="S.P.O.T. | 서울 스터디카페 입지 비교", layout="wide")
     def explore():
         with st.container(key="spot_workspace"):
@@ -377,7 +449,9 @@ def render_app(get_options, get_rows, get_hourly):
     def compare():
         if len(selected) != 2:
             st.switch_page(explore_page)
-        compare_candidates(rows_by_code, selected, filters, options["is_sample"], get_hourly, explore_page, has_poses)
+        compare_candidates(
+            rows_by_code, selected, filters, options["is_sample"], get_hourly, get_ranks, explore_page, has_poses,
+        )
 
     explore_page = st.Page(explore, title="서울 스터디카페 입지 리포트", default=True)
     compare_page = st.Page(compare, title="후보 비교", url_path="compare")
@@ -493,6 +567,12 @@ if __name__ == "__main__":
         lambda filters: request_api("/api/compare", filters)["rows"],
         lambda codes, filters: request_api("/api/hourly", {
             "dong_code": codes,
+            "start_date": filters["start_date"],
+            "end_date": filters["end_date"],
+        })["rows"],
+        lambda codes, filters: request_api("/api/hourly_ranks", {
+            "dong_code": codes,
+            "district": filters["district"],
             "start_date": filters["start_date"],
             "end_date": filters["end_date"],
         })["rows"],
