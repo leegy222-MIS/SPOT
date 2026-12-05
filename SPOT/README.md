@@ -92,6 +92,11 @@ python run_web.py --data data/full
 | `GET /api/options` | 선택 가능한 자치구와 날짜 범위 |
 | `GET /api/compare?start_date=2026-10-24&end_date=2026-11-20` | 조회 범위의 통계와 초안 순위. `district`, `start_hour`, `end_hour`, `min_population`을 추가해 필터링 |
 | `GET /api/hourly?start_date=2026-10-24&end_date=2026-11-20&dong_code=11110515&dong_code=11110530` | 한 곳 또는 두 곳의 행정동 코드로 요청한 기간의 00~23시 평균 생활인구와 유효·제외 관측 건수 |
+| `GET /api/hourly_ranks?start_date=2026-10-24&end_date=2026-11-20&dong_code=11110640&dong_code=11110530` | 한 곳 또는 두 곳의 00~23시 순위 변화. `district`를 주면 그 자치구 안에서 순위를 매기며, 시설이 1곳 이상인 동끼리 비교 |
 | 예외 응답 | 범위 밖 조건은 HTTP 400 또는 422. 맞는 동이 없으면 HTTP 200과 `{"count":0,"rows":[]}` |
+
+### 테스트 실행
+
+`SPOT` 폴더에서 `python -m unittest discover tests`를 실행하면 서울 전체 배포 데이터로 손계산 예시(이화동 18시: 16,127.52 ÷ 3 = 5,375.84, 9위)와 427·392·35개 동 집계를 자동으로 확인합니다. 후보 비교 화면의 **점수 계산 과정**과 **시간대별 순위 변화**는 같은 계산을 사용합니다.
 
 처음 만든 가상 데이터 CLI도 `python spot.py sample`로 실행할 수 있습니다. [요건정의서와 완료 기준](docs/requirements.md) · [프롬프트 기록](../prompts.md)
