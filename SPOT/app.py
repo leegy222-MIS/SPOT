@@ -37,6 +37,7 @@ DATA_NOTE = (
     "10~29세 성별·연령별 항목 중 하나라도 비식별값(*)이면 그 동·일자·시각 관측행을 "
     "평균에서 제외합니다. 시설 0곳은 배포본에서 정제 후 해당 동에 집계된 시설이 0곳이라는 뜻입니다."
 )
+FACILITY_DATE_TEXT = "2026년 9월 30일"
 RESULT_COLUMNS = {
     "rank": "순위",
     "dong_name": "행정동",
@@ -118,6 +119,14 @@ def show_scope(filters, is_sample):
     st.caption(
         f"{scope} | {filters['start_date']} ~ {filters['end_date']} | "
         f"{filters['start_hour']:02d}~{filters['end_hour']:02d}시"
+    )
+
+
+def basis_note(filters):
+    """시설과 생활인구의 기준 시점이 다르다는 사실을 조회 조건에 맞춰 한 줄로 알려 준다."""
+    return (
+        f"경쟁시설은 {FACILITY_DATE_TEXT} 기준, 생활인구는 {filters['start_date']} ~ "
+        f"{filters['end_date']} 관측이라 두 자료의 시점이 다릅니다."
     )
 
 
@@ -394,6 +403,7 @@ def compare_candidates(rows_by_code, selected, filters, is_sample, get_hourly, g
         f'{analysis_pose}</div>'
     )
     show_scope(filters, is_sample)
+    st.caption(basis_note(filters))
     left, right = (rows_by_code[code] for code in selected)
     with st.container(key="spot_comparison_reason"):
         compare_summary(left, right)
@@ -466,6 +476,7 @@ def render_app(get_options, get_rows, get_hourly, get_ranks):
                 st.html('<h2 class="spot-section-title">행정동 순위</h2>')
                 show_scope(filters, options["is_sample"])
                 show_counts(rows)
+                st.caption(basis_note(filters))
                 show_rankings(rows, filters, rows_by_code, selected, compare_page, has_poses, has_status_poses)
 
     def compare():
