@@ -39,6 +39,8 @@ DATA_NOTE = (
     "평균에서 제외합니다. 스터디카페·독서실 0곳은 배포본에서 정제 후 해당 동에 집계된 업소가 0곳이라는 뜻입니다."
 )
 FACILITY_DATE_TEXT = "2026년 9월 30일"
+HOURS_KEY = "spot_hours"
+PRESET_KEY = "spot_preset"
 SCORE_NAME = "스카 수요점수"
 SCORE_FORMULA = "스카 수요점수(생활인구 ÷ 시설 수)"
 SCORE_HELP = (
@@ -60,6 +62,14 @@ RESULT_COLUMNS = {
     "facility_count": "스터디카페·독서실(곳)",
     "score": SCORE_FORMULA,
 }
+
+
+def sync_time_preset():
+    """'조건 적용'을 누를 때, 시간대 묶음을 골랐다면 시각 슬라이더도 그 시간대로 맞춘다."""
+    hours = HOUR_PRESETS.get(st.session_state.get(PRESET_KEY, "직접 선택"))
+    if hours:
+        st.session_state[HOURS_KEY] = hours
+    st.session_state[PRESET_KEY] = "직접 선택"
 
 
 def artwork_url(stem):
@@ -167,7 +177,7 @@ def show_zero_facility(rows):
             column_config={
                 "dong_name": st.column_config.TextColumn("행정동"),
                 "district": st.column_config.TextColumn("자치구"),
-                "mean_population": st.column_config.NumberColumn("평균 생활인구(명)", format="%.2f"),
+                "mean_population": st.column_config.NumberColumn("평균 생활인구(명)", format="localized", step=0.01),
             },
         )
         st.caption(
@@ -194,8 +204,10 @@ def show_rankings(rows, filters, rows_by_code, selected, compare_page, has_poses
     columns = ["rank", "dong_name", "mean_population", "facility_count", "score"]
     if not filters["district"]:
         columns.append("district")
-    st.caption(f"행을 골라 후보에 담으세요. {SCORE_FORMULA}")
-    st.caption("스카 = 스터디카페·독서실, 시설 수 = 표의 '스터디카페·독서실(곳)' 값입니다.")
+    st.caption(
+        f"행을 골라 후보에 담으세요. {SCORE_FORMULA}, 스카 = 스터디카페·독서실 "
+        "(시설 수 = 표의 '스터디카페·독서실(곳)')"
+    )
     table_key = "rankings_" + "_".join(str(value) for value in filters.values())
     event = st.dataframe(
         frame[columns],
@@ -208,11 +220,11 @@ def show_rankings(rows, filters, rows_by_code, selected, compare_page, has_poses
         column_config={
             "rank": st.column_config.NumberColumn("순위", width=44, format="%d"),
             "dong_name": st.column_config.TextColumn("행정동", width=88),
-            "mean_population": st.column_config.NumberColumn("평균 생활인구(명)", width=132, format="%.2f",
+            "mean_population": st.column_config.NumberColumn("평균 생활인구(명)", width=132, format="localized", step=0.01,
                                                     help="선택한 기간·시각의 평균 10~29세 생활인구"),
             "facility_count": st.column_config.NumberColumn("스터디카페·독서실(곳)", width=158, format="%d",
                                                        help="그 동에 있는 스터디카페·독서실 수 (2026년 9월 30일 기준)"),
-            "score": st.column_config.NumberColumn(SCORE_NAME, width=110, format="%.2f",
+            "score": st.column_config.NumberColumn(SCORE_NAME, width=110, format="localized", step=0.01,
                                                  help=f"{SCORE_FORMULA}. 클수록 시설 1곳이 맡을 인구가 많습니다. {SCORE_HELP}"),
             "district": st.column_config.TextColumn("자치구", width=75),
         },
@@ -231,12 +243,10 @@ def show_rankings(rows, filters, rows_by_code, selected, compare_page, has_poses
             on_click=add_candidate, args=(code,),
         )
 
-    show_zero_facility(rows)
-
     with st.container(key="spot_shortlist"):
         st.session_state.spot_candidate_picker = selected
         st.multiselect(
-            "비교 후보", options=list(rows_by_code), max_selections=2, key="spot_candidate_picker",
+            "비교할 동 고르기 (2곳까지)", options=list(rows_by_code), max_selections=2, key="spot_candidate_picker",
             format_func=lambda code: candidate_label(rows_by_code[code]),
             placeholder="행정동 이름으로 검색", on_change=update_shortlist,
         )
@@ -250,6 +260,8 @@ def show_rankings(rows, filters, rows_by_code, selected, compare_page, has_poses
                     st.switch_page(compare_page)
         elif len(selected) == 1 and has_status_poses:
             show_mascot_message("choice", "비교할 동을 한 곳 더 골라 주세요.")
+
+    show_zero_facility(rows)
 
     with st.expander(DATA_NOTE_TITLE):
         if has_status_poses:
@@ -585,14 +597,15 @@ def render_app(get_options, get_rows, get_hourly, get_ranks):
                 end = to_date.date_input(
                     "관측 종료일", date.fromisoformat(seed["end_date"]), min_value=first_day, max_value=last_day, format="YYYY-MM-DD",
                 )
-                hours = times.slider(
-                    "관측 시각", 0, 23, (seed["start_hour"], seed["end_hour"]), format="%d시",
-                )
+                st.session_state.setdefault(HOURS_KEY, (seed["start_hour"], seed["end_hour"]))
+                hours = times.slider("관측 시각", 0, 23, format="%d시", key=HOURS_KEY)
                 min_population = population.number_input(
                     "최소 평균 생활인구", min_value=0, max_value=1_000_000, value=seed["min_population"],
                     step=500, help="단위는 명입니다. 0이면 최소 인구 제한 없이 조회합니다.",
                 )
-                apply = action.form_submit_button("조건 적용", width="stretch", type="primary")
+                apply = action.form_submit_button(
+                    "조건 적용", width="stretch", type="primary", on_click=sync_time_preset,
+                )
                 day_column, preset_column, _ = st.columns((1.05, 1.5, 3.4))
                 day_labels = list(DAY_TYPES.values())
                 day_choice = day_column.selectbox(
@@ -600,9 +613,9 @@ def render_app(get_options, get_rows, get_hourly, get_ranks):
                     help="평일은 월~금, 주말은 토·일입니다. 공휴일은 따로 구분하지 않습니다. "
                          "조회 기간에는 평일 20일, 주말 8일이 있습니다.",
                 )
-                preset = preset_column.selectbox(
-                    "시간대 묶음", list(HOUR_PRESETS),
-                    help="'직접 선택'이 아니면 위의 관측 시각 대신 이 시간대로 조회합니다.",
+                preset_column.selectbox(
+                    "시간대 묶음", list(HOUR_PRESETS), key=PRESET_KEY,
+                    help="묶음을 고르고 '조건 적용'을 누르면 위의 관측 시각이 그 시간대로 바뀝니다.",
                 )
             if apply:
                 if start is None or end is None:
@@ -613,7 +626,7 @@ def render_app(get_options, get_rows, get_hourly, get_ranks):
                     selected_district = "" if district == "서울 전체" else district
                     if selected_district != applied["district"]:
                         reset_map_selection()
-                    start_hour, end_hour = HOUR_PRESETS[preset] or hours
+                    start_hour, end_hour = hours
                     st.session_state.spot_filters = {
                         "district": selected_district,
                         "start_date": start.isoformat(),
