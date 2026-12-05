@@ -190,7 +190,7 @@ def show_zero_facility(rows):
 
 def show_rankings(rows, filters, rows_by_code, selected, compare_page, has_poses, has_status_poses):
     if not rows:
-        message = "조회 결과가 0건입니다. 최소 평균 생활인구를 낮추거나 관측 기간·시각을 바꿔 보세요."
+        message = "조회 결과가 0건입니다. 최소 평균 생활인구를 낮추거나 조회 기간·시각을 바꿔 보세요."
         if has_status_poses:
             show_mascot_message("empty", message)
         else:
@@ -587,15 +587,15 @@ def render_app(get_options, get_rows, get_hourly, get_ranks):
             st.session_state[DISTRICT_WIDGET_KEY] = applied["district"] or "서울 전체"
         with st.container(key="spot_query"):
             with st.form("filters"):
-                location, from_date, to_date, times, population, action = st.columns(
-                    (1.05, 1.1, 1.1, 1.4, 1.08, .85), vertical_alignment="bottom",
+                location, period_column, times, population, action = st.columns(
+                    (1.05, 2.3, 1.4, 1.08, .85), vertical_alignment="bottom",
                 )
                 district = location.selectbox("자치구", district_choices, key=DISTRICT_WIDGET_KEY)
-                start = from_date.date_input(
-                    "관측 시작일", date.fromisoformat(seed["start_date"]), min_value=first_day, max_value=last_day, format="YYYY-MM-DD",
-                )
-                end = to_date.date_input(
-                    "관측 종료일", date.fromisoformat(seed["end_date"]), min_value=first_day, max_value=last_day, format="YYYY-MM-DD",
+                period = period_column.date_input(
+                    "조회 기간",
+                    (date.fromisoformat(seed["start_date"]), date.fromisoformat(seed["end_date"])),
+                    min_value=first_day, max_value=last_day, format="YYYY-MM-DD",
+                    help="달력에서 시작일과 종료일을 차례로 눌러 고릅니다.",
                 )
                 st.session_state.setdefault(HOURS_KEY, (seed["start_hour"], seed["end_hour"]))
                 hours = times.slider("관측 시각", 0, 23, format="%d시", key=HOURS_KEY)
@@ -618,11 +618,10 @@ def render_app(get_options, get_rows, get_hourly, get_ranks):
                     help="묶음을 고르고 '조건 적용'을 누르면 위의 관측 시각이 그 시간대로 바뀝니다.",
                 )
             if apply:
-                if start is None or end is None:
-                    st.warning("시작일과 종료일을 모두 선택해 주세요.")
-                elif start > end:
-                    st.warning("관측 종료일을 시작일과 같거나 이후로 선택해 주세요.")
+                if len(period) != 2:
+                    st.warning("조회 기간의 시작일과 종료일을 모두 골라 주세요.")
                 else:
+                    start, end = period
                     selected_district = "" if district == "서울 전체" else district
                     if selected_district != applied["district"]:
                         reset_map_selection()
