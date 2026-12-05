@@ -14,6 +14,7 @@ import pandas as pd
 import streamlit as st
 from dotenv import load_dotenv
 
+from analysis import zero_facility_candidates
 from map_view import DISTRICT_WIDGET_KEY, reset_map_selection, show_district_map, show_map_credit
 
 load_dotenv()
@@ -140,6 +141,28 @@ def show_counts(rows):
     st.html(f'<dl class="spot-counts">{items}</dl>')
 
 
+def show_zero_facility(rows):
+    candidates = zero_facility_candidates(rows)
+    total = sum(row["facility_count"] == 0 for row in rows)
+    if not candidates:
+        return
+    with st.expander(f"경쟁시설 0곳인 동, 인구 순 (전체 {total:,}개 중 상위 {len(candidates):,}개)"):
+        st.dataframe(
+            pd.DataFrame(candidates)[["dong_name", "district", "mean_population"]],
+            hide_index=True, width="stretch",
+            column_config={
+                "dong_name": st.column_config.TextColumn("행정동"),
+                "district": st.column_config.TextColumn("자치구"),
+                "mean_population": st.column_config.NumberColumn("평균 생활인구(명)", format="%.2f"),
+            },
+        )
+        st.caption(
+            "시설이 0곳이라 점수와 순위는 계산하지 않습니다. 인구가 많은데 경쟁시설이 없다면 기회일 수 있지만, "
+            "학습시설 수요가 없는 지역이거나 9월 말 이후 변화가 있을 수도 있어 현장 확인이 필요합니다. "
+            "비교 후보 검색에서 이 동을 골라 다른 동과 나란히 볼 수 있습니다."
+        )
+
+
 def show_rankings(rows, filters, rows_by_code, selected, compare_page, has_poses, has_status_poses):
     if not rows:
         message = "조회 결과가 0건입니다. 최소 평균 생활인구를 낮추거나 관측 기간·시각을 바꿔 보세요."
@@ -188,6 +211,8 @@ def show_rankings(rows, filters, rows_by_code, selected, compare_page, has_poses
             disabled=in_shortlist or len(selected) == 2,
             on_click=add_candidate, args=(code,),
         )
+
+    show_zero_facility(rows)
 
     with st.container(key="spot_shortlist"):
         st.session_state.spot_candidate_picker = selected

@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from analysis import Analysis  # noqa: E402
+from analysis import Analysis, zero_facility_candidates  # noqa: E402
 
 SEOUL = ROOT / "data" / "deploy" / "seoul"
 ICHWA = "11110640"
@@ -81,6 +81,36 @@ class HourlyRanks(unittest.TestCase):
             self.analysis.hourly_ranks(["99999999"], "", self.first, self.last)
         with self.assertRaises(ValueError):
             self.analysis.hourly_ranks([ICHWA, ICHWA], "", self.first, self.last)
+
+
+class ZeroFacilityCandidates(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.analysis = Analysis(SEOUL)
+        cls.rows = cls.analysis.compare(
+            None, cls.analysis.first_day, cls.analysis.last_day, 0, 23, 0,
+        )
+
+    def test_lists_only_zero_facility_areas_by_population(self):
+        found = zero_facility_candidates(self.rows, limit=35)
+        self.assertEqual(len(found), 35)
+        self.assertTrue(all(row["facility_count"] == 0 for row in found))
+        people = [row["mean_population"] for row in found]
+        self.assertEqual(people, sorted(people, reverse=True))
+        self.assertEqual(found[0]["dong_name"], "잠실3동")
+        self.assertEqual(found[0]["mean_population"], 11866.09)
+
+    def test_limit_and_empty_input(self):
+        self.assertEqual(len(zero_facility_candidates(self.rows)), 10)
+        self.assertEqual(zero_facility_candidates([]), [])
+
+    def test_district_scope(self):
+        rows = self.analysis.compare(
+            "종로구", self.analysis.first_day, self.analysis.last_day, 0, 23, 0,
+        )
+        found = zero_facility_candidates(rows)
+        self.assertTrue(all(row["district"] == "종로구" for row in found))
+        self.assertEqual(found[0]["dong_name"], "숭인2동")
 
 
 class CountVerification(unittest.TestCase):

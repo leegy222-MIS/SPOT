@@ -9,6 +9,17 @@ from spot import Population, csv_rows, dong_code, observation_time, population_v
 DEFAULT_DATA = Path(__file__).resolve().parent / "data" / "sample" / "jongno"
 
 
+def zero_facility_candidates(rows, limit=10):
+    """경쟁시설이 0곳인 동을 평균 생활인구가 많은 순으로 돌려준다.
+
+    시설 0곳인 동은 점수와 순위를 계산하지 않으므로, 인구 규모만으로 후보를 살펴보게 한다.
+    숫자로 확인된 생활인구가 없는 동은 제외하고, 동점이면 행정동 코드 순이다.
+    """
+    found = [row for row in rows if row["facility_count"] == 0 and row["mean_population"] is not None]
+    found.sort(key=lambda row: (-row["mean_population"], row["dong_code"]))
+    return found[:limit]
+
+
 @dataclass(frozen=True)
 class Area:
     name: str
