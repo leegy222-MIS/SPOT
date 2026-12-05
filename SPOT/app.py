@@ -226,10 +226,7 @@ def show_rankings(rows, filters, rows_by_code, selected, compare_page, has_poses
     columns = ["rank", "dong_name", "mean_population", "facility_count", "score"]
     if not filters["district"]:
         columns.append("district")
-    st.caption(
-        f"행을 골라 후보에 담으세요. {SCORE_FORMULA}, 스카 = 스터디카페·독서실 "
-        "(시설 수 = 표의 '스터디카페·독서실(곳)')"
-    )
+    st.caption(f"행을 골라 후보에 담으세요. {SCORE_FORMULA}, 스카 = 스터디카페·독서실")
     table_key = table_key_for(filters)
     event = st.dataframe(
         frame[columns],
