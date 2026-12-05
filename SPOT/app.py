@@ -237,8 +237,8 @@ def compare_summary(left, right):
     else:
         higher_score = left if left["score"] > right["score"] else right
         lower_score = right if higher_score is left else left
-        winner_divisor = higher_score["facility_count"] + 1
-        other_divisor = lower_score["facility_count"] + 1
+        winner_divisor = higher_score["facility_count"]
+        other_divisor = lower_score["facility_count"]
         if winner_divisor < other_divisor:
             reason = f"시설 수가 더 적어 점수를 계산할 때 나누는 값이 {winner_divisor:,} 대 {other_divisor:,}입니다."
         elif winner_divisor == other_divisor:
