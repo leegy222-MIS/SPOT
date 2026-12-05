@@ -178,6 +178,28 @@ def show_zero_facility(rows):
         )
 
 
+def table_key_for(filters):
+    return "rankings_" + "_".join(str(value) for value in filters.values())
+
+
+def selected_pin(rows, filters):
+    """순위표에서 고른 행의 지도 핀 정보. 고른 행이 없거나 좌표가 없으면 None."""
+    state = st.session_state.get(table_key_for(filters))
+    try:
+        index = state["selection"]["rows"][0]
+    except (KeyError, IndexError, TypeError):
+        return None
+    if not 0 <= index < len(rows):
+        return None
+    row = rows[index]
+    if row.get("longitude") is None or row.get("latitude") is None:
+        return None
+    return {
+        "name": row["dong_name"], "district": row["district"],
+        "longitude": row["longitude"], "latitude": row["latitude"],
+    }
+
+
 def show_rankings(rows, filters, rows_by_code, selected, compare_page, has_poses, has_status_poses):
     if not rows:
         message = "조회 결과가 0건입니다. 최소 평균 생활인구를 낮추거나 관측 기간·시각을 바꿔 보세요."
@@ -196,7 +218,7 @@ def show_rankings(rows, filters, rows_by_code, selected, compare_page, has_poses
         columns.append("district")
     st.caption(f"행을 골라 후보에 담으세요. {SCORE_FORMULA}")
     st.caption("스카 = 스터디카페·독서실, 시설 수 = 표의 '스터디카페·독서실(곳)' 값입니다.")
-    table_key = "rankings_" + "_".join(str(value) for value in filters.values())
+    table_key = table_key_for(filters)
     event = st.dataframe(
         frame[columns],
         hide_index=True,
@@ -511,7 +533,7 @@ def render_app(get_options, get_rows, get_hourly, get_ranks):
         with st.container(key="spot_workspace"):
             map_column, ranking_column = st.columns((.8, 1.2), gap="large")
             with map_column:
-                show_district_map(districts, filters["district"], has_poses)
+                show_district_map(districts, filters["district"], has_poses, selected_pin(rows, filters))
                 if has_poses:
                     st.html(
                         '<div class="spot-welcome"><span class="spot-pose spot-pose--welcome" aria-hidden="true"></span>'
