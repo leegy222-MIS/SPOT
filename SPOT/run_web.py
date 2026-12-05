@@ -1,6 +1,7 @@
 """Start the local S.P.O.T. API and Streamlit interface."""
 
 import argparse
+import importlib.util
 import os
 from pathlib import Path
 import socket
@@ -11,6 +12,24 @@ from urllib.error import HTTPError, URLError
 from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parent
+MIN_PYTHON = (3, 10)
+REQUIRED_PACKAGES = ("fastapi", "uvicorn", "streamlit", "pandas", "altair", "dotenv")
+
+
+def check_environment():
+    """실행 전에 Python 버전과 패키지 설치 여부를 확인해 알아보기 쉬운 안내를 낸다."""
+    if sys.version_info < MIN_PYTHON:
+        found = ".".join(map(str, sys.version_info[:3]))
+        raise ValueError(
+            f"Python {MIN_PYTHON[0]}.{MIN_PYTHON[1]} 이상이 필요합니다. 지금 Python은 {found}입니다. "
+            "더 높은 버전으로 가상환경을 만든 뒤 다시 실행해 주세요. 예: python3.11 -m venv .venv"
+        )
+    missing = [name for name in REQUIRED_PACKAGES if importlib.util.find_spec(name) is None]
+    if missing:
+        raise ValueError(
+            f"패키지가 설치되지 않았습니다({', '.join(missing)}). "
+            "가상환경의 Python으로 `-m pip install -r requirements.txt`를 먼저 실행해 주세요."
+        )
 
 
 def check_port(port):
@@ -52,6 +71,7 @@ def main():
         env["SPOT_DATA_DIR"] = str(args.data.resolve())
     api = None
     try:
+        check_environment()
         check_port(args.port)
         check_port(args.api_port)
         api = subprocess.Popen([

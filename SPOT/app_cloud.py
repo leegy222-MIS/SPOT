@@ -44,5 +44,12 @@ def get_hourly(codes, filters):
     )
 
 
+def get_ranks(codes, filters):
+    return load_seoul().hourly_ranks(
+        codes, filters["district"],
+        date.fromisoformat(filters["start_date"]), date.fromisoformat(filters["end_date"]),
+    )
+
+
 if __name__ == "__main__":
-    render_app(get_options, get_rows, get_hourly)
+    render_app(get_options, get_rows, get_hourly, get_ranks)
