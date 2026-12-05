@@ -136,5 +136,6 @@ def show_map_credit():
         st.caption(
             "지도 경계: [통계청 SGIS](https://sgis.kostat.go.kr) 공공누리 제1유형 자료를 "
             "[vuski/admdongkor](https://github.com/vuski/admdongkor)에서 가공했습니다. "
-            "자치구로 병합·단순화했습니다. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)"
+            "자치구로 병합·단순화했고, 핀 위치는 같은 자료의 행정동 경계에서 구한 대표점입니다. "
+            "[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)"
         )
