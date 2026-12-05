@@ -9,6 +9,23 @@ from spot import Population, csv_rows, dong_code, observation_time, population_v
 DEFAULT_DATA = Path(__file__).resolve().parent / "data" / "sample" / "jongno"
 
 
+DAY_TYPES = {"all": "전체", "weekday": "평일", "weekend": "주말"}
+
+
+def check_day_type(day_type):
+    if day_type not in DAY_TYPES:
+        raise ValueError("요일 구분은 전체, 평일, 주말 중에서 선택해 주세요.")
+
+
+def day_matches(day, day_type):
+    """평일은 월~금, 주말은 토·일이다. 공휴일은 따로 구분하지 않는다."""
+    if day_type == "weekday":
+        return day.weekday() < 5
+    if day_type == "weekend":
+        return day.weekday() >= 5
+    return True
+
+
 def zero_facility_candidates(rows, limit=10):
     """경쟁시설이 0곳인 동을 평균 생활인구가 많은 순으로 돌려준다.
 
@@ -68,16 +85,17 @@ class Analysis:
         if not self.first_day <= start <= end <= self.last_day:
             raise ValueError("분석 기간이 데이터 날짜 범위를 벗어났거나 순서가 바뀌었습니다.")
 
-    def compare(self, district, start, end, start_hour, end_hour, min_population):
+    def compare(self, district, start, end, start_hour, end_hour, min_population, day_type="all"):
         if district and district not in self.districts:
             raise ValueError("제공되는 자치구를 선택해 주세요.")
         self.validate_period(start, end)
+        check_day_type(day_type)
         if start_hour > end_hour:
             raise ValueError("시작 시각은 종료 시각보다 늦을 수 없습니다.")
         stats = {code: Population() for code, area in self.areas.items()
                  if not district or area.district == district}
         for (day, hour), group in self.observations.items():
-            if start <= day <= end and start_hour <= hour <= end_hour:
+            if start <= day <= end and start_hour <= hour <= end_hour and day_matches(day, day_type):
                 for code in stats.keys() & group.keys():
                     stats[code].add(group[code])
 
@@ -110,7 +128,7 @@ class Analysis:
             for rank, (score, code, average, area, population) in enumerate(scores, 1)
         ]
 
-    def hourly_ranks(self, codes, district, start, end):
+    def hourly_ranks(self, codes, district, start, end, day_type="all"):
         """선택한 동의 순위를 00~23시 각 시각에 대해 계산한다.
 
         시각 하나(start_hour=end_hour)로 compare()를 호출한 결과와 같은 순위를 돌려준다.
@@ -122,7 +140,7 @@ class Analysis:
             raise ValueError("분석 데이터에 있는 행정동 코드를 선택해 주세요.")
         rows = []
         for hour in range(24):
-            ranked = self.compare(district, start, end, hour, hour, 0)
+            ranked = self.compare(district, start, end, hour, hour, 0, day_type)
             total = sum(1 for row in ranked if row["rank"] is not None)
             by_code = {row["dong_code"]: row for row in ranked}
             for code in codes:
@@ -137,8 +155,9 @@ class Analysis:
                 })
         return rows
 
-    def hourly(self, codes, start, end):
+    def hourly(self, codes, start, end, day_type="all"):
         self.validate_period(start, end)
+        check_day_type(day_type)
         if not 1 <= len(codes) <= 2 or len(set(codes)) != len(codes):
             raise ValueError("서로 다른 행정동을 한 곳 또는 두 곳 선택해 주세요.")
         if any(code not in self.areas for code in codes):
@@ -146,7 +165,7 @@ class Analysis:
 
         stats = {code: [Population() for _ in range(24)] for code in codes}
         for (day, hour), group in self.observations.items():
-            if start <= day <= end:
+            if start <= day <= end and day_matches(day, day_type):
                 for code in codes:
                     if code in group:
                         stats[code][hour].add(group[code])
