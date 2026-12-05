@@ -251,6 +251,27 @@ def compare_summary(left, right):
     st.caption("초안 점수는 '평균 생활인구 ÷ 시설 수'로 계산합니다.")
 
 
+def calculation_text(row):
+    """초안 점수를 손으로 다시 계산할 수 있도록 식을 문장으로 만든다."""
+    if row["mean_population"] is None:
+        return "숫자로 확인된 생활인구가 없어 점수를 계산하지 않습니다."
+    if row["facility_count"] == 0:
+        return (f"평균 생활인구 {row['mean_population']:,.2f}명, 시설 0곳이라 "
+                "나눌 수 없어 점수와 순위를 계산하지 않습니다.")
+    return (f"{row['mean_population']:,.2f}명 ÷ {row['facility_count']:,}곳 = "
+            f"**{row['score']:,.2f}** (현재 순위 {row['rank']}위)")
+
+
+def show_calculation(left, right):
+    with st.expander("점수 계산 과정 (손계산으로 확인하기)"):
+        for mark, row in zip("AB", (left, right)):
+            st.markdown(f"**{mark} {candidate_label(row)}**: {calculation_text(row)}")
+        st.caption(
+            "초안 점수 = 선택한 날짜·시각의 평균 10~29세 생활인구 ÷ 경쟁시설 수. "
+            "표시값은 소수 둘째 자리 반올림이며 순위는 반올림 전 값으로 정합니다."
+        )
+
+
 def show_hourly(codes, rows_by_code, filters, get_hourly):
     st.markdown("### 시간대별 생활인구")
     st.caption(
@@ -399,6 +420,7 @@ def compare_candidates(rows_by_code, selected, filters, is_sample, get_hourly, g
         '<table class="spot-comparison-values" aria-label="두 후보의 주요 수치">'
         f'<thead><tr><th scope="col">지표</th>{header}</tr></thead><tbody>{body}</tbody></table>'
     )
+    show_calculation(left, right)
     with st.container(key="spot_hourly"):
         show_hourly(selected, rows_by_code, filters, get_hourly)
     with st.container(key="spot_hourly_ranks"):
