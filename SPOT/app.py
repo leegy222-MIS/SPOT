@@ -519,7 +519,7 @@ def show_data_notes():
     left, right = st.columns(2)
     with left:
         st.markdown("**생활인구**")
-        st.write("2026년 10월 24일~11월 20일 · 매일 00~23시 · 서울시 Open API")
+        st.write("2026년 10월 24일\\~11월 20일 · 매일 00\\~23시 · 서울시 Open API")
         st.caption("출처: 서울특별시·KT, 서울시 통신데이터")
         st.markdown("[서울 열린데이터광장 자료 보기](https://data.seoul.go.kr/dataList/OA-23016/S/1/datasetView.do)")
     with right:
